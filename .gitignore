@@ -18,3 +18,4 @@ keystore/
 # Chat export / test log dumps (large text files at repo root)
 /*-test-*.txt
 transcripts/
+.commandcode/taste/taste.md
