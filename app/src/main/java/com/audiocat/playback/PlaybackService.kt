@@ -27,6 +27,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.audiocat.AudioCatApp
 import com.audiocat.MainActivity
+import com.audiocat.R
 import com.audiocat.data.AppSettings
 import com.audiocat.data.RepeatMode
 import com.audiocat.data.SettingsStore
@@ -767,7 +768,11 @@ class PlaybackService : MediaSessionService() {
             val failed = player.currentMediaItem?.mediaId
             Log.w(TAG, "playback failed for $failed", error)
             val position = player.currentMediaItemIndex.coerceAtMost(queue.order.lastIndex)
-            if (failed != null && !File(failed).exists()) forgetTrack(failed)
+            val missing = failed != null && !File(failed).exists()
+            if (missing) forgetTrack(failed)
+            // Saying so is better than letting the queue skip in silence: a
+            // file the device has no decoder for is a normal thing to hit.
+            reportUnplayable(failed, missing)
             skipBrokenItem(position, player)
         }
 
@@ -786,6 +791,24 @@ class PlaybackService : MediaSessionService() {
                 onTrackChanged()
             }
         }
+    }
+
+    /**
+     * Tells the user that a track could not be played.
+     *
+     * @param missing true when the file is gone, false when the device simply
+     *   has no decoder for it.
+     */
+    private fun reportUnplayable(path: String?, missing: Boolean) {
+        val title = path?.let { queue.tracks.firstOrNull { track -> track.path == it }?.title }
+            ?: path?.substringAfterLast('/')
+            ?: return
+        val message = if (missing) {
+            getString(R.string.playback_missing, title)
+        } else {
+            getString(R.string.playback_unsupported, title)
+        }
+        PlaybackErrors.report(message)
     }
 
     /**

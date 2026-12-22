@@ -28,6 +28,8 @@
     <string name="action_queue">Queue</string>
     <string name="action_play_next">Play next</string>
     <string name="action_open_files">Open in file manager</string>
+    <string name="playback_unsupported">%1$s uses a format this device cannot play</string>
+    <string name="playback_missing">%1$s is no longer on the device</string>
     <string name="action_speed">Playback speed</string>
     <string name="action_cover">Change cover</string>
     <string name="action_more">More actions</string>

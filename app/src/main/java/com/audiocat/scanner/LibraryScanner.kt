@@ -1,11 +1,7 @@
 package com.audiocat.scanner
 
 import androidx.room.withTransaction
-import android.content.ContentResolver
-import android.content.ContentUris
 import android.content.Context
-import android.net.Uri
-import android.provider.MediaStore
 import android.util.Log
 import com.audiocat.data.db.AudioCatDatabase
 import com.audiocat.data.db.FolderMode
@@ -39,11 +35,14 @@ private val IGNORED_SEGMENTS = setOf(
 val AUDIO_EXTENSIONS = setOf(
     "mp3", "flac", "aac", "m4a", "wav", "ogg", "oga", "opus", "alac", "aiff",
     "aif", "wma", "amr", "mka", "ape", "wv", "mp2", "mpga", "ac3", "dts", "m4b",
+    "tta", "tak", "dsf", "dff", "w64", "mpc", "spx", "caf", "mid", "midi", "ra",
+    "rm", "ncm", "qmcc",
 )
 
 val VIDEO_EXTENSIONS = setOf(
     "mp4", "mkv", "avi", "mov", "webm", "flv", "wmv", "m4v", "3gp", "mpg",
-    "mpeg", "ts", "m2ts", "vob", "ogv", "rmvb", "divx", "f4v", "asf",
+    "mpeg", "ts", "m2ts", "vob", "ogv", "rmvb", "divx", "f4v", "asf", "mxf",
+    "mts", "m2v", "3g2", "ogm", "evo", "m4s",
 )
 
 private const val TAG = "LibraryScanner"
@@ -232,13 +231,19 @@ class LibraryScanner(
     ): ScanResult = withContext(Dispatchers.IO) {
         val startedAt = System.currentTimeMillis()
         // Two reality checks the media store cannot answer for itself: the file has
-        // to exist (it keeps rows for files deleted outside the app, which then fail
-        // the moment something tries to play them), and it has to be somewhere the
-        // app is allowed to read (a device's factory media is indexed but not
+        // to be there (it keeps rows for files deleted outside the app, which then
+        // fail the moment something tries to play them), and it has to be somewhere
+        // the app is allowed to read (a device's factory media is indexed but not
         // streamable, and the player hangs buffering on those forever).
-        val candidates = queryMediaStore().filter {
-            File(it.path).exists() && ScanPlanner.isOnUserVolume(it.path)
+        //
+        // The stat is not the last word: a download the platform keeps for another
+        // app is listed but not visible on disk, while its content uri opens fine.
+        // The uri is asked as well, so such a file is listed instead of vanishing.
+        val discovered = MediaStoreReader(context).read()
+        val candidates = discovered.filter {
+            ScanPlanner.isOnUserVolume(it.path) && isReadable(it)
         }
+        Log.d(TAG, "discovered ${discovered.size}, readable ${candidates.size}")
         onProgress(0, candidates.size)
 
         val included = includeFolders.map(ScanPlanner::normalize).filter { it.isNotEmpty() }
@@ -266,7 +271,7 @@ class LibraryScanner(
         // A full refresh is the user asking for every file to be re-read, so it
         // ignores the per-run budget that keeps background scans cheap.
         val enriched = enrichBacklog(plan, if (force) Int.MAX_VALUE else artBudget, artMaxPx)
-        val removed = pruneMissing(existing.keys)
+        val removed = pruneMissing(existing)
         ScanResult(
             discovered = candidates.size,
             indexed = indexed,
@@ -367,8 +372,14 @@ class LibraryScanner(
      * known file is missing is treated as unmounted rather than emptied, so a
      * pulled SD card never wipes the library.
      */
-    private suspend fun pruneMissing(known: Set<String>): Int {
-        val missing = known.filter { it.startsWith("/") && !File(it).exists() }
+    private suspend fun pruneMissing(existing: Map<String, Track>): Int {
+        val known = existing.keys
+        // A file the app can no longer open is gone: it was deleted, or the
+        // platform took it away. The content uri gets the last word, so a file
+        // that is merely hidden from the app on disk stays in the library.
+        val missing = known.filter {
+            it.startsWith("/") && !File(it).exists() && !stillOpen(existing[it])
+        }
         val aliveVolumes = known.asSequence()
             .filterNot { it in missing }
             .mapTo(HashSet()) { volumeOf(it) }
@@ -384,6 +395,20 @@ class LibraryScanner(
         db.trackDao().deleteByPaths(gone)
         return gone.size
     }
+
+    /**
+     * True when the app can reach a candidate, by path or by content uri.
+     *
+     * The stat is the cheap answer and the usual one. The content uri is asked
+     * as well because a download the platform keeps for another app is listed
+     * in the media store but is not visible on disk.
+     */
+    private fun isReadable(candidate: ScanCandidate): Boolean =
+        File(candidate.path).exists() || MediaAccess.canOpen(context, candidate.uri)
+
+    /** True when the platform still lets the app open the file behind a track. */
+    private fun stillOpen(track: Track?): Boolean =
+        track != null && MediaAccess.canOpen(context, track.uri)
 
     /** The mount point of a path, e.g. `/storage/emulated/0` or `/storage/ABCD-1234`. *
      *  Internal storage always nests under /storage/emulated/<index>;
@@ -445,86 +470,6 @@ class LibraryScanner(
         )
     }
 
-    /**
-     * Reads the audio and video collections.
-     *
-     * Two queries rather than one on the combined `files` view: that view returns
-     * NULL for artist and album on some phones (measured on the test device) even
-     * though the audio collection holds the real tags, which silently turned every
-     * song in the library into "Unknown artist". Querying each collection also lets
-     * a row's content uri be built from the collection it actually came from.
-     */
-    private fun queryMediaStore(): List<ScanCandidate> {
-        val results = LinkedHashMap<String, ScanCandidate>()
-        listOf(
-            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-        ).forEach { collection -> readCollection(collection, results) }
-        return results.values.toList()
-    }
-
-    private fun readCollection(collection: Uri, into: MutableMap<String, ScanCandidate>) {
-        val resolver = context.contentResolver
-        val projection = arrayOf(
-            MediaStore.MediaColumns._ID,
-            MediaStore.MediaColumns.DATA,
-            MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.MediaColumns.SIZE,
-            MediaStore.MediaColumns.DATE_MODIFIED,
-            MediaStore.MediaColumns.MIME_TYPE,
-            MediaStore.MediaColumns.RELATIVE_PATH,
-            MediaStore.Audio.Media.DURATION,
-            MediaStore.Audio.Media.TITLE,
-            MediaStore.Audio.Media.ARTIST,
-            MediaStore.Audio.Media.ALBUM,
-        )
-
-        resolver.query(collection, projection, null, null, null)?.use { cursor ->
-            val idIdx = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-            val dataIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
-            val nameIdx = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
-            val sizeIdx = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
-            val modIdx = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
-            val mimeIdx = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
-            val relIdx = cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
-            val durIdx = cursor.getColumnIndex(MediaStore.Audio.Media.DURATION)
-            val titleIdx = cursor.getColumnIndex(MediaStore.Audio.Media.TITLE)
-            // Audio-only columns: absent from the video collection, which is why
-            // every read below goes through the index-guarding getStringOrNull.
-            val artistIdx = cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST)
-            val albumIdx = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM)
-
-            while (cursor.moveToNext()) {
-                val name = cursor.getString(nameIdx) ?: continue
-                if (!ScanPlanner.isPlayable(name)) continue
-
-                val path = dataIdx.takeIf { it >= 0 }?.let { cursor.getString(it) }
-                    ?: cursor.getStringOrNull(relIdx)?.let { rel ->
-                        File(volumeRoot(), rel + name).absolutePath
-                    }
-                    ?: continue
-
-                into[path] = ScanCandidate(
-                    path = path,
-                    uri = ContentUris.withAppendedId(collection, cursor.getLong(idIdx)).toString(),
-                    displayName = name,
-                    size = cursor.getLong(sizeIdx),
-                    // MediaStore reports seconds; normalise to millis.
-                    lastModified = cursor.getLong(modIdx) * 1000L,
-                    durationMs = durationIdx(durIdx, cursor),
-                    title = cursor.getStringOrNull(titleIdx),
-                    artist = cursor.getStringOrNull(artistIdx)?.takeIf { it != "<unknown>" },
-                    album = cursor.getStringOrNull(albumIdx)?.takeIf { it != "<unknown>" },
-                    mimeType = cursor.getStringOrNull(mimeIdx),
-                    isVideo = ScanPlanner.isVideo(name),
-                )
-            }
-        }
-    }
-
-    private fun durationIdx(index: Int, cursor: android.database.Cursor): Long =
-        if (index >= 0 && !cursor.isNull(index)) cursor.getLong(index) else 0L
-
     private companion object {
         const val UPSERT_CHUNK = 200
 
@@ -533,10 +478,5 @@ class LibraryScanner(
 
         /** Concurrent metadata readers: keeps the disk busy without contention. */
         const val ART_CONCURRENCY = 4
-
-        fun volumeRoot(): String = "/storage/emulated/0"
     }
 }
-
-private fun android.database.Cursor.getStringOrNull(index: Int): String? =
-    if (index >= 0 && !isNull(index)) getString(index) else null

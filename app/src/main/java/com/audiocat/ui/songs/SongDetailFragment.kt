@@ -16,12 +16,14 @@ import com.audiocat.R
 import com.audiocat.data.db.Track
 import com.audiocat.data.db.TrackSort
 import com.audiocat.databinding.FragmentSongDetailBinding
+import com.audiocat.playback.PlaybackErrors
 import com.audiocat.playback.PlayerConnection
 import com.audiocat.ui.files.BatchRenameDialog
 import com.audiocat.ui.files.FileRow
 import com.audiocat.ui.files.FilesAdapter
 import com.audiocat.ui.files.RenameRunner
 import com.audiocat.ui.playing.PlaylistPickerDialog
+import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -159,6 +161,12 @@ class SongDetailFragment : Fragment(R.layout.fragment_song_detail) {
                 }.collect { (tracks, order) ->
                     sort = TrackSort.fromKey(order)
                     render(tracks, sort)
+                }
+                launch {
+                    PlaybackErrors.messages.collect { message ->
+                        val view = view ?: return@collect
+                        Snackbar.make(view, message, Snackbar.LENGTH_LONG).show()
+                    }
                 }
             }
         }

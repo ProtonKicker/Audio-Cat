@@ -17,11 +17,13 @@ import com.audiocat.MainActivity
 import com.audiocat.R
 import com.audiocat.data.RepeatMode
 import com.audiocat.databinding.FragmentNowPlayingBinding
+import com.audiocat.playback.PlaybackErrors
 import com.audiocat.playback.PlayerConnection
 import com.audiocat.ui.common.ArtworkLoader
 import com.audiocat.ui.common.Formatters
 import com.audiocat.ui.common.SpeedPicker
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -173,6 +175,11 @@ class PlayerFragment : Fragment(R.layout.fragment_now_playing) {
                 launch {
                     AudioCatApp.get().settings.settings
                         .collect { binding.btnSpeed.text = SpeedPicker.format(it.playbackSpeed) }
+                }
+                launch {
+                    PlaybackErrors.messages.collect { message ->
+                        Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG).show()
+                    }
                 }
             }
         }
