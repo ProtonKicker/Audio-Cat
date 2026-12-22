@@ -26,12 +26,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
- * The Songs tab: the grid of lists.
+ * The Lists tab: everything that can be played.
  *
- * The user's own playlists fill the left two columns, gathered inside one
- * bordered folder; the right column holds the lists the app owns - all the
- * music, the most played songs, and the button that makes a new playlist.
- * Every tile can be played without opening it first.
+ * The lists the app owns come first, gathered in one bordered group: all the
+ * music, the most played songs, and what was played last. Under them are the
+ * lists the user made, one wide row each, and a button that makes a new one.
+ * Every card can be played without opening it first.
  */
 class SongsFragment : Fragment(R.layout.fragment_songs) {
 
@@ -89,7 +89,7 @@ class SongsFragment : Fragment(R.layout.fragment_songs) {
         binding.tileMostPlayedPlay.setOnClickListener { playSystemList(SongTarget.MostPlayed) }
         binding.tileRecent.setOnClickListener { openDetail(SongTarget.Recent) }
         binding.tileRecentPlay.setOnClickListener { playSystemList(SongTarget.Recent) }
-        binding.tileNewPlaylist.setOnClickListener { PlaylistEditor.promptCreate(this) }
+        binding.fabNewPlaylist.setOnClickListener { PlaylistEditor.promptCreate(this) }
     }
 
     /** Keeps the tiles and the storage summary up to date. */

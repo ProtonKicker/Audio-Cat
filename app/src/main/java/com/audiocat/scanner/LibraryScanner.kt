@@ -187,6 +187,25 @@ object ScanPlanner {
     }
 }
 
+/**
+ * Everything a scan run needs beyond the folders to read.
+ *
+ * The options travel together, so the scan itself keeps a short list of
+ * parameters.
+ */
+data class ScanOptions(
+    /** Re-reads files whose size and modification time are unchanged. */
+    val force: Boolean = false,
+    /** Files processed for artwork and tags during this run. */
+    val artBudget: Int = LibraryScanner.DEFAULT_ART_BUDGET,
+    /** The largest cover the scanner caches, in pixels. */
+    val artMaxPx: Int = ArtworkStore.DEFAULT_MAX_PX,
+    /** Applies to files seen for the first time; see [NewFilePolicy]. */
+    val newFilePolicy: NewFilePolicy = NewFilePolicy.ADD,
+    /** Files shorter than this are not songs and stay out of the library. */
+    val minDurationMs: Long = 0L,
+)
+
 /** Outcome of a scan run, surfaced in the UI and in tests. */
 data class ScanResult(
     val discovered: Int,
@@ -222,13 +241,11 @@ class LibraryScanner(
     suspend fun scan(
         includeFolders: List<String>,
         excludeFolders: List<String>,
-        force: Boolean = false,
-        artBudget: Int = DEFAULT_ART_BUDGET,
-        artMaxPx: Int = ArtworkStore.DEFAULT_MAX_PX,
-        /** Applies to files seen for the first time; see [NewFilePolicy]. */
-        newFilePolicy: NewFilePolicy = NewFilePolicy.ADD,
+        options: ScanOptions = ScanOptions(),
         onProgress: (scanned: Int, total: Int) -> Unit = { _, _ -> },
     ): ScanResult = withContext(Dispatchers.IO) {
+        val force = options.force
+        val minDurationMs = options.minDurationMs
         val startedAt = System.currentTimeMillis()
         // Two reality checks the media store cannot answer for itself: the file has
         // to be there (it keeps rows for files deleted outside the app, which then
@@ -241,7 +258,8 @@ class LibraryScanner(
         // The uri is asked as well, so such a file is listed instead of vanishing.
         val discovered = MediaStoreReader(context).read()
         val candidates = discovered.filter {
-            ScanPlanner.isOnUserVolume(it.path) && isReadable(it)
+            ScanPlanner.isOnUserVolume(it.path) && isReadable(it) &&
+                SongLength.isLongEnough(it.durationMs, minDurationMs)
         }
         Log.d(TAG, "discovered ${discovered.size}, readable ${candidates.size}")
         onProgress(0, candidates.size)
@@ -256,7 +274,7 @@ class LibraryScanner(
         // Upsert in chunks so a very large library never holds one giant
         // transaction in memory.
         plan.toIndex.chunked(UPSERT_CHUNK).forEach { chunk ->
-            val rows = chunk.map { toTrack(it, existing[it.path], newFilePolicy) }
+            val rows = chunk.map { toTrack(it, existing[it.path], options.newFilePolicy) }
             db.withTransaction { db.trackDao().upsertAll(rows) }
             indexed += chunk.size
             onProgress(indexed, plan.toIndex.size)
@@ -270,8 +288,8 @@ class LibraryScanner(
 
         // A full refresh is the user asking for every file to be re-read, so it
         // ignores the per-run budget that keeps background scans cheap.
-        val enriched = enrichBacklog(plan, if (force) Int.MAX_VALUE else artBudget, artMaxPx)
-        val removed = pruneMissing(existing)
+        val enriched = enrichBacklog(plan, if (force) Int.MAX_VALUE else options.artBudget, options.artMaxPx)
+        val removed = pruneMissing(existing) + pruneTooShort(minDurationMs)
         ScanResult(
             discovered = candidates.size,
             indexed = indexed,
@@ -406,6 +424,18 @@ class LibraryScanner(
     private fun isReadable(candidate: ScanCandidate): Boolean =
         File(candidate.path).exists() || MediaAccess.canOpen(context, candidate.uri)
 
+    /** Drops the tracks that are too short to be songs. */
+    private suspend fun pruneTooShort(minDurationMs: Long): Int {
+        val paths = if (minDurationMs <= 0L) {
+            emptyList()
+        } else {
+            db.trackDao().shorterThan(minDurationMs)
+        }
+        if (paths.isEmpty()) return 0
+        db.trackDao().deleteByPaths(paths)
+        return paths.size
+    }
+
     /** True when the platform still lets the app open the file behind a track. */
     private fun stillOpen(track: Track?): Boolean =
         track != null && MediaAccess.canOpen(context, track.uri)
@@ -470,7 +500,7 @@ class LibraryScanner(
         )
     }
 
-    private companion object {
+    companion object {
         const val UPSERT_CHUNK = 200
 
         /** Files processed for artwork/tags per scan; the rest follow next run. */

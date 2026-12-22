@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The well the icon of a list row sits in.
+
+  A bare icon on a wide row floats; in a well it has a place and the row
+  reads as one thing.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="?attr/colorSurfaceContainerHighest" />
+    <corners android:radius="14dp" />
+</shape>

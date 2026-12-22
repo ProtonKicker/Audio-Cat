@@ -133,14 +133,19 @@ class ScanCoordinator(
                 val result = scanner.scan(
                     includeFolders = config.first,
                     excludeFolders = config.second,
-                    force = force,
-                    // Art quality is a user preference; the scanner needs it to
-                    // decide how large the cached artwork should be.
-                    artMaxPx = ArtworkStore.maxPxForQuality(settings.current.artQuality),
-                    newFilePolicy = when (settings.current.newFileBehaviour) {
-                        NewFileBehaviour.UNLIST -> NewFilePolicy.ADD_UNLISTED
-                        else -> NewFilePolicy.ADD
-                    },
+                    options = ScanOptions(
+                        force = force,
+                        // Art quality is a user preference; the scanner needs it to
+                        // decide how large the cached artwork should be.
+                        artMaxPx = ArtworkStore.maxPxForQuality(settings.current.artQuality),
+                        newFilePolicy = when (settings.current.newFileBehaviour) {
+                            NewFileBehaviour.UNLIST -> NewFilePolicy.ADD_UNLISTED
+                            else -> NewFilePolicy.ADD
+                        },
+                        // A clip of a few seconds is not a song: the user's
+                        // threshold decides what belongs in the library.
+                        minDurationMs = settings.current.minDurationSeconds * 1000L,
+                    ),
                 ) { scanned, total ->
                     _status.value = _status.value.copy(scanned = scanned, total = total)
                 }

@@ -33,6 +33,14 @@ data class AppSettings(
     val artQuality: Int = 1,
     val newFileBehaviour: NewFileBehaviour = NewFileBehaviour.ADD_SILENTLY,
     val defaultSort: String = "DATE_ADDED_DESC",
+    /**
+     * Files shorter than this many seconds stay out of the library.
+     *
+     * A three second clip of a notification or a stray recording is not a
+     * song, and there is no reason to swipe past it in the queue. Zero means
+     * every file counts.
+     */
+    val minDurationSeconds: Int = 10,
 
     // --- Playback ---------------------------------------------------------
     val shuffleByDefault: Boolean = false,
@@ -119,6 +127,8 @@ class SettingsStore(context: Context) {
             artQuality = prefs.getInt(KEY_ART_QUALITY, defaults.artQuality).coerceIn(0, 2),
             newFileBehaviour = prefs.enum(KEY_NEW_FILE, defaults.newFileBehaviour),
             defaultSort = prefs.getString(KEY_SORT, defaults.defaultSort) ?: defaults.defaultSort,
+            minDurationSeconds = prefs.getInt(KEY_MIN_DURATION, defaults.minDurationSeconds)
+                .coerceIn(MIN_MIN_DURATION_SECONDS, MAX_MIN_DURATION_SECONDS),
             shuffleByDefault = prefs.getBoolean(KEY_SHUFFLE_DEFAULT, defaults.shuffleByDefault),
             repeatMode = prefs.enum(KEY_REPEAT, defaults.repeatMode),
             crossfadeMs = prefs.getInt(KEY_CROSSFADE, defaults.crossfadeMs).coerceIn(0, MAX_CROSSFADE_MS),
@@ -141,6 +151,7 @@ class SettingsStore(context: Context) {
             .putInt(KEY_ART_QUALITY, settings.artQuality)
             .putString(KEY_NEW_FILE, settings.newFileBehaviour.name)
             .putString(KEY_SORT, settings.defaultSort)
+            .putInt(KEY_MIN_DURATION, settings.minDurationSeconds)
             .putBoolean(KEY_SHUFFLE_DEFAULT, settings.shuffleByDefault)
             .putString(KEY_REPEAT, settings.repeatMode.name)
             .putInt(KEY_CROSSFADE, settings.crossfadeMs)
@@ -171,6 +182,7 @@ class SettingsStore(context: Context) {
         private const val KEY_ART_QUALITY = "art_quality"
         private const val KEY_NEW_FILE = "new_file_behaviour"
         private const val KEY_SORT = "default_sort"
+        private const val KEY_MIN_DURATION = "min_duration_seconds"
         private const val KEY_SHUFFLE_DEFAULT = "shuffle_default"
         private const val KEY_REPEAT = "repeat_default"
         private const val KEY_CROSSFADE = "crossfade_ms"
@@ -184,5 +196,11 @@ class SettingsStore(context: Context) {
         private const val KEY_LAST_SCAN = "last_scan_at"
 
         const val MAX_CROSSFADE_MS = 12_000
+
+        /** The shortest threshold the settings screen offers. */
+        const val MIN_MIN_DURATION_SECONDS = 10
+
+        /** The longest threshold the settings screen offers. */
+        const val MAX_MIN_DURATION_SECONDS = 60
     }
 }

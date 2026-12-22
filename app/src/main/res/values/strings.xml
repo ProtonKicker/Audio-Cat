@@ -5,7 +5,7 @@
     <!-- Bottom navigation -->
     <string name="tab_player">Player</string>
     <string name="tab_effects">Effects</string>
-    <string name="tab_songs">Songs</string>
+    <string name="tab_songs">Lists</string>
     <string name="tab_settings">Settings</string>
 
     <!-- Library -->
@@ -62,7 +62,7 @@
     <string name="effects_enabled">Enable effects</string>
 
     <!-- Songs tab -->
-    <string name="songs_title">Songs</string>
+    <string name="songs_title">Lists</string>
     <string name="songs_your_playlists">Your playlists</string>
     <string name="songs_no_playlists">No playlists yet.\nTap + to make one.</string>
     <string name="songs_all_music">All music</string>
@@ -135,6 +135,8 @@
     <string name="settings_exclude_folders">Excluded folders</string>
     <string name="settings_add_folder">Add folder</string>
     <string name="settings_library">Library</string>
+    <string name="settings_min_duration">Ignore short files</string>
+    <string name="settings_min_duration_summary">Files shorter than this stay out of the library</string>
     <string name="settings_art_quality">Track art quality</string>
     <string name="settings_new_files">Newly found files</string>
     <string name="settings_default_sort">Default sort order</string>

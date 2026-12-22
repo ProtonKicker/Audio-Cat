@@ -1,83 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  One playlist inside the "Your playlists" folder.
+  One list row.
 
-  A wide row, not a square tile: the name gets the whole width of the folder
-  and the play button owns the corner, so a long playlist name is never cut
-  short by the artwork next to it.
+  No box around it: the icon well, the name and the count are the row, and a
+  hairline separates it from the next one. A card per row would turn the list
+  into a grid of frames.
 -->
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/tileRoot"
     android:layout_width="match_parent"
-    android:layout_height="76dp"
-    android:layout_margin="4dp"
+    android:layout_height="68dp"
+    android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:focusable="true"
-    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-    app:cardCornerRadius="20dp"
-    app:cardElevation="0dp"
-    app:strokeColor="?attr/colorOutline"
-    app:strokeWidth="1dp">
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingEnd="12dp">
 
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent">
+    <ImageView
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/bg_icon_chip"
+        android:contentDescription="@null"
+        android:padding="9dp"
+        android:src="@drawable/ic_queue"
+        app:tint="?attr/colorOnSurfaceVariant" />
 
-        <LinearLayout
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/tileTitle"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="16dp"
-            android:paddingTop="10dp"
-            android:paddingEnd="52dp"
-            android:paddingBottom="10dp">
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="?attr/textAppearanceLabelLarge" />
 
-            <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_queue"
-                app:tint="?attr/colorOnSurfaceVariant" />
+        <TextView
+            android:id="@+id/tileCount"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?android:attr/textColorSecondary" />
+    </LinearLayout>
 
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="14dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/tileTitle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-                <TextView
-                    android:id="@+id/tileCount"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textAppearance="?attr/textAppearanceBodySmall"
-                    android:textColor="?android:attr/textColorSecondary" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <ImageButton
-            android:id="@+id/tilePlay"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_gravity="bottom|end"
-            android:layout_margin="10dp"
-            android:background="@drawable/bg_play_disc"
-            android:contentDescription="@string/action_play"
-            android:padding="8dp"
-            android:src="@drawable/ic_play"
-            app:tint="?attr/colorOnPrimary" />
-    </FrameLayout>
-</com.google.android.material.card.MaterialCardView>
+    <ImageButton
+        android:id="@+id/tilePlay"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="@drawable/bg_play_outline"
+        android:contentDescription="@string/action_play"
+        android:padding="9dp"
+        android:src="@drawable/ic_play"
+        app:tint="?attr/colorOnSurface" />
+</LinearLayout>

@@ -45,6 +45,7 @@
 
     <com.google.android.material.materialswitch.MaterialSwitch
         android:id="@+id/rowSwitch"
+        style="@style/Widget.AudioCat.Switch"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"

@@ -28,6 +28,7 @@ import com.audiocat.data.db.ScanFolder
 import com.audiocat.data.db.TrackSort
 import com.audiocat.databinding.FragmentSettingsBinding
 import com.audiocat.databinding.ItemSettingsRowBinding
+import com.audiocat.databinding.ItemSettingsSliderBinding
 import com.audiocat.playback.PlaybackService
 import com.audiocat.scanner.ScanStatus
 import com.audiocat.scanner.summary
@@ -37,6 +38,8 @@ import com.audiocat.ui.common.ThemeController
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -58,6 +61,9 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
     /** The "last scan" row; rewritten in place while a scan is running. */
     private var scanRow: ItemSettingsRowBinding? = null
+
+    /** The scan that follows a threshold change; restarted on every move. */
+    private var thresholdScan: Job? = null
 
     private val settings: AppSettings get() = app.settings.current
 
@@ -175,6 +181,19 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 labels = TrackSort.entries.map(::sortLabel).toTypedArray(),
                 checkedIndex = TrackSort.entries.indexOf(TrackSort.fromKey(current.defaultSort)),
             ) { index -> update { it.copy(defaultSort = TrackSort.entries[index].name) } }
+        }
+        addSliderRow(
+            R.string.settings_min_duration,
+            getString(R.string.settings_min_duration_summary),
+            current.minDurationSeconds,
+        ) { seconds ->
+            update { it.copy(minDurationSeconds = seconds) }
+            // One scan once the thumb comes to rest, not one per pixel.
+            thresholdScan?.cancel()
+            thresholdScan = viewLifecycleOwner.lifecycleScope.launch {
+                delay(SCAN_SETTLE_MS)
+                app.scanCoordinator.scan(force = false)
+            }
         }
 
         // --- Playback ---
@@ -308,6 +327,37 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         }
         views.settingsContent.addView(row.root)
         return row
+    }
+
+    /**
+     * Appends a row with a slider under it.
+     *
+     * The value follows the thumb, so the row always says what the setting is
+     * right now; [onValue] is called for every move of the thumb.
+     */
+    private fun addSliderRow(
+        @StringRes title: Int,
+        summary: String,
+        value: Int,
+        onValue: (Int) -> Unit,
+    ) {
+        val views = checkNotNull(binding) { "settings row added with no view" }
+        val row = ItemSettingsSliderBinding.inflate(layoutInflater, views.settingsContent, false)
+        row.rowTitle.setText(title)
+        row.rowSummary.text = summary
+        row.rowSlider.valueFrom = MIN_DURATION_MIN.toFloat()
+        row.rowSlider.valueTo = MIN_DURATION_MAX.toFloat()
+        row.rowSlider.stepSize = SLIDER_STEP
+        // The value has to sit inside the range before it is set, or the
+        // slider refuses it.
+        row.rowSlider.value = value.toFloat()
+            .coerceIn(MIN_DURATION_MIN.toFloat(), MIN_DURATION_MAX.toFloat())
+        row.rowValue.text = durationLabel(row.rowSlider.value.toInt())
+        row.rowSlider.addOnChangeListener { _, sliderValue, fromUser ->
+            row.rowValue.text = durationLabel(sliderValue.toInt())
+            if (fromUser) onValue(sliderValue.toInt())
+        }
+        views.settingsContent.addView(row.root)
     }
 
     private fun folderListView(): RecyclerView = RecyclerView(requireContext()).apply {
@@ -448,6 +498,10 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         TrackSort.SIZE_DESC -> "File size"
     }
 
+    /** The threshold as it reads in the row and in the picker. */
+    private fun durationLabel(seconds: Int): String =
+        if (seconds <= 0) "Off" else "$seconds seconds"
+
     private fun repeatLabel(mode: RepeatMode): String = getString(
         when (mode) {
             RepeatMode.OFF -> R.string.repeat_off
@@ -469,6 +523,8 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
     override fun onDestroyView() {
         scanRow = null
+        thresholdScan?.cancel()
+        thresholdScan = null
         binding = null
         super.onDestroyView()
     }
@@ -476,5 +532,15 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
     private companion object {
         val ART_QUALITY_LABELS = arrayOf("Small", "Medium", "Large")
         val CROSSFADE_OPTIONS = intArrayOf(0, 2_000, 4_000, 8_000, 12_000)
+
+        /** The length thresholds the slider can reach, in seconds. */
+        const val MIN_DURATION_MIN = 10
+        const val MIN_DURATION_MAX = 60
+
+        /** How long the thumb has to rest before the library is rebuilt. */
+        const val SCAN_SETTLE_MS = 800L
+
+        /** The step of the slider, in seconds. */
+        const val SLIDER_STEP = 5f
     }
 }

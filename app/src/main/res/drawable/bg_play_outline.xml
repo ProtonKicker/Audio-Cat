@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A play button that stays quiet.
+
+  The filled disc belongs to the player, where it is the one thing the eye
+  should land on. On a list row it would shout over the name, so here the
+  button is a ring: a hairline circle with the glyph in ink.
+-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/colorOutline">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@android:color/transparent" />
+            <stroke
+                android:width="1dp"
+                android:color="?attr/colorOutline" />
+        </shape>
+    </item>
+</ripple>

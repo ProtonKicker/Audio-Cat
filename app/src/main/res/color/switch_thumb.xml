@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The thumb of the app's switches: a pale disc on the lit track, a mid grey
+  one on the resting track.
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/plate" android:state_checked="true" />
+    <item android:color="@color/ink_meta" />
+</selector>

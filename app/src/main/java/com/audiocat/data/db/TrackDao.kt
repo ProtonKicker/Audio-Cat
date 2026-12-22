@@ -203,6 +203,10 @@ interface TrackDao {
         lyrics: String?,
     )
 
+    /** The tracks that are too short to be songs. */
+    @Query("SELECT path FROM tracks WHERE duration_ms > 0 AND duration_ms < :minMs")
+    suspend fun shorterThan(minMs: Long): List<String>
+
     @Query("DELETE FROM tracks WHERE path IN (:paths)")
     suspend fun deleteByPaths(paths: List<String>)
 

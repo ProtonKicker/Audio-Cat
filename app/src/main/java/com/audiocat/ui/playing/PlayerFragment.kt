@@ -93,7 +93,12 @@ class PlayerFragment : Fragment(R.layout.fragment_now_playing) {
             onRemove = { position -> player.removeFromQueue(position) },
         )
         queueAdapter = adapter
-        binding.playerQueueList.layoutManager = LinearLayoutManager(requireContext())
+        // The queue reads from the bottom up: the songs sit in the reach of
+        // the thumb, and a queue with few songs leaves the empty space at the
+        // top instead of floating away from the hand.
+        binding.playerQueueList.layoutManager = LinearLayoutManager(requireContext()).apply {
+            reverseLayout = true
+        }
         binding.playerQueueList.adapter = adapter
         attachDragToReorder(binding.playerQueueList, adapter)
     }
