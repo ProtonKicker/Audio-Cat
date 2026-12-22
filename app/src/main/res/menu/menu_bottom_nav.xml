@@ -6,13 +6,9 @@
         android:icon="@drawable/ic_tab_playing"
         android:title="@string/tab_player" />
     <item
-        android:id="@+id/tab_playlist"
-        android:icon="@drawable/ic_queue"
-        android:title="@string/tab_playlist" />
-    <item
-        android:id="@+id/tab_files"
-        android:icon="@drawable/ic_tab_files"
-        android:title="@string/tab_files" />
+        android:id="@+id/tab_songs"
+        android:icon="@drawable/ic_tab_songs"
+        android:title="@string/tab_songs" />
     <item
         android:id="@+id/tab_settings"
         android:icon="@drawable/ic_tab_settings"

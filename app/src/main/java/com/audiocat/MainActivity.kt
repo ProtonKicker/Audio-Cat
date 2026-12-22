@@ -1,8 +1,6 @@
 package com.audiocat
 
-import android.Manifest
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.view.ViewTreeObserver
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,16 +13,15 @@ import androidx.core.view.doOnPreDraw
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.audiocat.databinding.ActivityMainBinding
 import com.audiocat.playback.PlayerConnection
-import com.audiocat.ui.files.FilesFragment
 import com.audiocat.ui.playing.PlayerFragment
-import com.audiocat.ui.playing.PlaylistFragment
 import com.audiocat.ui.settings.SettingsFragment
+import com.audiocat.ui.songs.SongsFragment
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
 
 /**
- * Single-activity shell: a four-page pager with bottom navigation.
+ * Single-activity shell: a three-page pager with bottom navigation.
  *
  * The pages are kept alive by [ViewPager2]'s offscreen limit so switching tabs
  * never re-runs a scan or re-queries the library, which is what makes tab
@@ -60,7 +57,10 @@ class MainActivity : AppCompatActivity() {
 
         setUpPager()
         setUpBottomNav()
-        binding.pager.setCurrentItem(initialPage(), false)
+        val startPage = intent?.getIntExtra(EXTRA_INITIAL_PAGE, PAGE_PLAYER)
+            ?.coerceIn(PAGE_PLAYER, PAGE_SETTINGS)
+            ?: PAGE_PLAYER
+        binding.pager.setCurrentItem(startPage, false)
         requestStoragePermission()
         warmUpPages()
     }
@@ -123,9 +123,9 @@ class MainActivity : AppCompatActivity() {
      * Builds the tab pages the cold start skipped, right after the first frame.
      *
      * The pager starts with a small offscreen limit so the first draw only lays
-     * out the Player and Playlist pages; the Files and Settings pages are
-     * created one frame later by raising the limit. After that point every page
-     * stays warm, so switching tabs remains a no-op exactly like before.
+     * out the Player page; the Songs and Settings pages are created one frame
+     * later by raising the limit. After that point every page stays warm, so
+     * switching tabs remains a no-op exactly like before.
      */
     private fun warmUpPages() {
         binding.root.doOnPreDraw {
@@ -157,8 +157,7 @@ class MainActivity : AppCompatActivity() {
             // explicitly to pager positions.
             val page = when (item.itemId) {
                 R.id.tab_player -> PAGE_PLAYER
-                R.id.tab_playlist -> PAGE_PLAYLIST
-                R.id.tab_files -> PAGE_FILES
+                R.id.tab_songs -> PAGE_SONGS
                 else -> PAGE_SETTINGS
             }
             binding.pager.setCurrentItem(page, false)
@@ -206,13 +205,9 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Requests the media read permissions appropriate for this API level.
-     *
-     * Android 13 replaced READ_EXTERNAL_STORAGE with per-type grants, and the
-     * video grant is needed separately because the library includes video
-     * containers.
      */
     private fun requestStoragePermission() {
-        val needed = requiredPermissions().filter {
+        val needed = requiredMediaPermissions().filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
         if (needed.isEmpty()) {
@@ -222,46 +217,23 @@ class MainActivity : AppCompatActivity() {
         permissionLauncher.launch(needed.toTypedArray())
     }
 
-    private fun requiredPermissions(): List<String> = buildList {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            add(Manifest.permission.READ_MEDIA_AUDIO)
-            add(Manifest.permission.READ_MEDIA_VIDEO)
-            // Cover art that sits next to the files, not inside them.
-            add(Manifest.permission.READ_MEDIA_IMAGES)
-            // Without this the playback notification is silently dropped on
-            // stock Android 13+, which takes the notification, the lockscreen
-            // transport and the media buttons with it. OEM builds (HyperOS)
-            // let a media session post anyway, so this only shows up on Pixel.
-            add(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            add(Manifest.permission.READ_EXTERNAL_STORAGE)
-        }
-    }
-
-    private fun initialPage(): Int =
-        intent?.getIntExtra(EXTRA_INITIAL_PAGE, PAGE_PLAYER)
-            ?.coerceIn(PAGE_PLAYER, PAGE_SETTINGS)
-            ?: PAGE_PLAYER
-
-    /** Page adapter for the four fixed tabs. */
+    /** Page adapter for the three fixed tabs. */
     private inner class PagerAdapter : FragmentStateAdapter(this) {
 
         override fun getItemCount(): Int = PAGE_COUNT
 
         override fun createFragment(position: Int): androidx.fragment.app.Fragment = when (position) {
             0 -> PlayerFragment()
-            1 -> PlaylistFragment()
-            2 -> FilesFragment()
+            1 -> SongsFragment()
             else -> SettingsFragment()
         }
     }
 
     private companion object {
-        const val PAGE_COUNT = 4
+        const val PAGE_COUNT = 3
         const val PAGE_PLAYER = 0
-        const val PAGE_PLAYLIST = 1
-        const val PAGE_FILES = 2
-        const val PAGE_SETTINGS = 3
+        const val PAGE_SONGS = 1
+        const val PAGE_SETTINGS = 2
         const val EXTRA_INITIAL_PAGE = "initial_page"
         const val MAX_FIRST_DRAW_ATTEMPTS = 4
     }
