@@ -251,6 +251,7 @@ class EffectsFragment : Fragment(R.layout.fragment_effects) {
         if (!effects.isAvailable) return
 
         val dialogBinding = DialogTextInputBinding.inflate(layoutInflater)
+        dialogBinding.inputLayout.hint = getString(R.string.effects_preset_name)
         val dialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.effects_save_preset)
             .setView(dialogBinding.root)

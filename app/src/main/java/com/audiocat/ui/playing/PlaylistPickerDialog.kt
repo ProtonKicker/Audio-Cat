@@ -82,6 +82,7 @@ class PlaylistPickerDialog : BottomSheetDialogFragment() {
 
     private fun promptNewPlaylist() {
         val dialogBinding = DialogTextInputBinding.inflate(layoutInflater)
+        dialogBinding.inputLayout.hint = getString(R.string.playlist_name)
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.playlist_new)
             .setView(dialogBinding.root)

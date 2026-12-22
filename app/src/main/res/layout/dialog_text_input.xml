@@ -7,11 +7,16 @@
     android:paddingTop="8dp"
     android:paddingEnd="24dp">
 
+    <!--
+      One text field, used for a file name, a playlist name and a preset name.
+      The hint is set by the caller, because "Playlist name" under a rename
+      dialog tells the user nothing about what is being named.
+    -->
     <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/inputLayout"
         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:hint="@string/playlist_name">
+        android:layout_height="wrap_content">
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/inputName"

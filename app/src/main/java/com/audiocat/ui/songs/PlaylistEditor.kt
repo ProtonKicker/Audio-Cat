@@ -92,6 +92,7 @@ object PlaylistEditor {
         onName: (String) -> Unit,
     ) {
         val dialogBinding = DialogTextInputBinding.inflate(fragment.layoutInflater)
+        dialogBinding.inputLayout.hint = fragment.getString(R.string.playlist_name)
         dialogBinding.inputName.setText(initial)
         MaterialAlertDialogBuilder(fragment.requireContext())
             .setTitle(titleRes)

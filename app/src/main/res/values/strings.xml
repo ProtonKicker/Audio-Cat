@@ -80,6 +80,7 @@
     <string name="files_unlist">Unlist</string>
     <string name="files_relist">Relist</string>
     <string name="files_rename">Rename</string>
+    <string name="files_file_name">File name</string>
     <string name="files_batch_rename">Batch rename</string>
     <string name="files_delete">Delete from device</string>
     <string name="files_delete_confirm">This permanently deletes %1$d file(s) from storage. This cannot be undone.</string>

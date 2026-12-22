@@ -35,6 +35,7 @@ object FileTasks {
     /** Asks for a new name for [track]. */
     fun promptRename(fragment: Fragment, track: Track, onRename: (String) -> Unit) {
         val dialogBinding = DialogTextInputBinding.inflate(fragment.layoutInflater)
+        dialogBinding.inputLayout.hint = fragment.getString(R.string.files_file_name)
         dialogBinding.inputName.setText(track.displayTitle)
         MaterialAlertDialogBuilder(fragment.requireContext())
             .setTitle(R.string.files_rename)
