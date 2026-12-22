@@ -61,6 +61,17 @@ class PlayerConnection(private val context: Context) {
     private val _queue = MutableStateFlow(PlaybackQueue())
     val queue: StateFlow<PlaybackQueue> = _queue.asStateFlow()
 
+    /**
+     * Name of the list the current queue was started from.
+     *
+     * The player shows the queue of whatever is playing, so it needs to know
+     * whether that queue is a playlist, the whole library or the most played
+     * list. Null means the queue was restored from a previous session and its
+     * origin is no longer known.
+     */
+    private val _queueTitle = MutableStateFlow<String?>(null)
+    val queueTitle: StateFlow<String?> = _queueTitle.asStateFlow()
+
     private val _shuffle = MutableStateFlow(false)
     val shuffle: StateFlow<Boolean> = _shuffle.asStateFlow()
 
@@ -108,6 +119,8 @@ class PlayerConnection(private val context: Context) {
         // until the player reports the track length - the first frame would show
         // it at the left and then spring to the saved position.
         _durationMs.value = snapshot.durationMs
+        // The snapshot knows which list the queue came from.
+        _queueTitle.value = snapshot.source
     }
 
     private fun connect() {
@@ -330,11 +343,22 @@ class PlayerConnection(private val context: Context) {
         )
     }
 
-    /** Replaces the queue and starts playing [startIndex]. */
-    fun playTracks(tracks: List<Track>, startIndex: Int = 0, shuffle: Boolean? = null) {
+    /**
+     * Replaces the queue and starts playing [startIndex].
+     *
+     * [sourceTitle] names the list the queue came from; it is what the player
+     * shows above the queue. Passing null keeps the previous name, which is
+     * what a caller that only knows about tracks wants.
+     */
+    fun playTracks(
+        tracks: List<Track>,
+        startIndex: Int = 0,
+        shuffle: Boolean? = null,
+        sourceTitle: String? = null,
+    ) {
         val local = service
         if (local != null) {
-            local.play(tracks, startIndex, shuffle)
+            local.play(tracks, startIndex, shuffle, sourceTitle)
         } else {
             controller?.apply {
                 setMediaItems(tracks.map { it.toMediaItem() }, startIndex, 0L)
@@ -343,6 +367,7 @@ class PlayerConnection(private val context: Context) {
             }
         }
         shuffle?.let { _shuffle.value = it }
+        sourceTitle?.let { _queueTitle.value = it }
     }
 
     /**
@@ -375,6 +400,7 @@ class PlayerConnection(private val context: Context) {
 
     fun clearQueue() {
         service?.clearQueue() ?: controller?.clearMediaItems()
+        _queueTitle.value = null
     }
 
     fun removeFromQueue(playOrderPosition: Int) = service?.removeFromQueue(playOrderPosition)

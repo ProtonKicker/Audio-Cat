@@ -41,6 +41,8 @@ class PlaybackStateStore(context: Context) {
         val durationMs: Long = 0L,
         val shuffle: Boolean,
         val repeat: String,
+        /** Name of the list the queue was started from, when it is known. */
+        val source: String? = null,
     ) {
         /** The paths of the queue, in play order. */
         val paths: List<String> get() = items.map { it.path }
@@ -49,7 +51,13 @@ class PlaybackStateStore(context: Context) {
         val currentPath: String? get() = items.getOrNull(cursor)?.path
     }
 
-    fun save(queue: PlaybackQueue, positionMs: Long, durationMs: Long = 0L) {
+    /**
+     * Writes the snapshot.
+     *
+     * [source] names the list the queue belongs to, so a restored session can
+     * still say where it came from.
+     */
+    fun save(queue: PlaybackQueue, positionMs: Long, durationMs: Long = 0L, source: String? = null) {
         val payload = JSONObject().apply {
             put(
                 KEY_ITEMS,
@@ -74,6 +82,7 @@ class PlaybackStateStore(context: Context) {
             put(KEY_DURATION_MS, durationMs)
             put(KEY_SHUFFLE, queue.shuffle)
             put(KEY_REPEAT, queue.repeat.name)
+            source?.let { put(KEY_SOURCE, it) }
         }
         val text = payload.toString()
         // The snapshot is written to a temp file and renamed over the real one.
@@ -118,6 +127,7 @@ class PlaybackStateStore(context: Context) {
             durationMs = json.optLong(KEY_DURATION_MS, 0L),
             shuffle = json.optBoolean(KEY_SHUFFLE, false),
             repeat = json.optString(KEY_REPEAT, "OFF"),
+            source = json.optString(KEY_SOURCE).ifBlank { null },
         )
     }.getOrNull()
 
@@ -172,6 +182,7 @@ class PlaybackStateStore(context: Context) {
         const val KEY_DURATION_MS = "durationMs"
         const val KEY_SHUFFLE = "shuffle"
         const val KEY_REPEAT = "repeat"
+        const val KEY_SOURCE = "source"
     }
 }
 

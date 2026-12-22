@@ -438,6 +438,10 @@ class LibraryScanner(
             // A re-indexed (changed) file keeps its enrichment status; only
             // genuinely new files enter the backlog.
             enrichmentAttempted = previous?.enrichmentAttempted ?: false,
+            // The play counter belongs to the user, not to the file: a rescan
+            // must never throw it away.
+            playCount = previous?.playCount ?: 0,
+            lastPlayedAt = previous?.lastPlayedAt ?: 0L,
         )
     }
 

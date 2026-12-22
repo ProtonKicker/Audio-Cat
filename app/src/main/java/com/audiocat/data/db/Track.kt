@@ -96,6 +96,23 @@ data class Track(
      */
     @ColumnInfo(name = "enrichment_attempted", defaultValue = "0")
     val enrichmentAttempted: Boolean = false,
+
+    /**
+     * How often the track has been started.
+     *
+     * User-owned state, like the unlisted flag: a rescan must never reset it.
+     * It is what the "Most played" list is sorted by.
+     */
+    @ColumnInfo(name = "play_count", defaultValue = "0")
+    val playCount: Int = 0,
+
+    /**
+     * When the track was last started.
+     *
+     * Zero when it never was. The "Recent" list is ordered by it.
+     */
+    @ColumnInfo(name = "last_played_at", defaultValue = "0")
+    val lastPlayedAt: Long = 0L,
 ) {
     /** Display name with a sensible fallback chain. */
     val displayTitle: String get() = title.ifBlank { path.substringAfterLast('/') }

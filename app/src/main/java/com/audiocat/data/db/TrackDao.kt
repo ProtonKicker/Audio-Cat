@@ -32,11 +32,34 @@ interface TrackDao {
     @Query("SELECT * FROM tracks ORDER BY date_added DESC, title COLLATE NOCASE ASC")
     fun observeAll(): Flow<List<Track>>
 
+    /**
+     * The library ordered by how often each track has been played.
+     *
+     * Tracks that were never played come last, and ties fall back to the date
+     * the file was added, so the list stays stable between two plays.
+     */
+    @Query(
+        """
+        SELECT * FROM tracks WHERE unlisted = 0
+        ORDER BY play_count DESC, date_added DESC, title COLLATE NOCASE ASC
+        """,
+    )
+    fun observeMostPlayed(): Flow<List<Track>>
+
     @Query("SELECT * FROM tracks WHERE unlisted = 0")
     suspend fun visibleOnce(): List<Track>
 
     @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE ASC")
     suspend fun allOnce(): List<Track>
+
+    /** The library ordered by how often each track has been played. */
+    @Query(
+        """
+        SELECT * FROM tracks WHERE unlisted = 0
+        ORDER BY play_count DESC, date_added DESC, title COLLATE NOCASE ASC
+        """,
+    )
+    suspend fun mostPlayedOnce(): List<Track>
 
     @Query("SELECT * FROM tracks WHERE path = :path LIMIT 1")
     suspend fun byPath(path: String): Track?
@@ -94,6 +117,37 @@ interface TrackDao {
 
     @Query("UPDATE tracks SET unlisted = :unlisted WHERE path IN (:paths)")
     suspend fun setUnlisted(paths: List<String>, unlisted: Boolean)
+
+    /** Records one more play of the track, and when it happened. */
+    @Query(
+        """
+        UPDATE tracks SET play_count = play_count + 1, last_played_at = :playedAt
+        WHERE path = :path
+        """,
+    )
+    suspend fun bumpPlayCount(path: String, playedAt: Long)
+
+    /**
+     * The library ordered by when each track was last played.
+     *
+     * Tracks that were never played come last, most recently added first.
+     */
+    @Query(
+        """
+        SELECT * FROM tracks WHERE unlisted = 0
+        ORDER BY last_played_at DESC, play_count DESC, date_added DESC
+        """,
+    )
+    fun observeRecentlyPlayed(): Flow<List<Track>>
+
+    /** The library ordered by when each track was last played. */
+    @Query(
+        """
+        SELECT * FROM tracks WHERE unlisted = 0
+        ORDER BY last_played_at DESC, play_count DESC, date_added DESC
+        """,
+    )
+    suspend fun recentlyPlayedOnce(): List<Track>
 
     @Query("UPDATE tracks SET art_path = :artPath WHERE path = :path")
     suspend fun setArtPath(path: String, artPath: String?)

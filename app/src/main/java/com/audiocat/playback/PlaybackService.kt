@@ -86,8 +86,24 @@ class PlaybackService : MediaSessionService() {
     /** Audio effects bound to the player's output session. */
     val effects = EffectsEngine()
 
+    /**
+     * The name of the list the queue was started from.
+     *
+     * It is what the player shows above the queue, and it survives a restart
+     * because it is written into the playback snapshot.
+     */
+    internal var queueSource: String? = null
+
     /** True while the player is ramping volume down for a crossfade. */
     private var fadingOut = false
+
+    /**
+     * The track whose play was counted last.
+     *
+     * Guards against counting one play twice: starting a track fires both a
+     * media item transition and a playing event.
+     */
+    private var lastCountedPath: String? = null
 
     /**
      * Set when playback was stopped because the output device went away.
@@ -268,8 +284,14 @@ class PlaybackService : MediaSessionService() {
      * This is the single entry point for "play this list": shuffle and repeat
      * defaults are taken from settings so the behaviour matches the UI toggles.
      */
-    fun play(tracks: List<Track>, startIndex: Int = 0, shuffle: Boolean? = null) {
+    fun play(
+        tracks: List<Track>,
+        startIndex: Int = 0,
+        shuffle: Boolean? = null,
+        source: String? = null,
+    ) {
         if (tracks.isEmpty()) return
+        queueSource = source
         val useShuffle = shuffle ?: settings.current.shuffleByDefault
         queue = QueueEngine.replace(
             tracks = tracks,
@@ -617,7 +639,12 @@ class PlaybackService : MediaSessionService() {
             // good. Only an explicit "clear queue" removes it.
             return
         }
-        stateStore.save(queue, player.currentPosition, player.duration.coerceAtLeast(0L))
+        stateStore.save(
+            queue,
+            player.currentPosition,
+            player.duration.coerceAtLeast(0L),
+            queueSource,
+        )
     }
 
     /**
@@ -653,6 +680,8 @@ class PlaybackService : MediaSessionService() {
                     player?.setMediaItems(emptyList())
                     return@launch
                 }
+                // The list the restored queue came from is part of the snapshot.
+                queueSource = snapshot.source
                 val restored = PlaybackQueue(
                     tracks = plan.tracks,
                     order = plan.tracks.indices.toList(),
@@ -717,9 +746,17 @@ class PlaybackService : MediaSessionService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) {
                 fadingOut = false
+                notePlay(player?.currentMediaItem?.mediaId)
             } else {
                 persistState()
             }
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // The track changed, so it counts as a play. The guard inside
+            // notePlay() keeps a transition and the play event that follows it
+            // from counting the same track twice.
+            notePlay(mediaItem?.mediaId)
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -749,6 +786,20 @@ class PlaybackService : MediaSessionService() {
                 onTrackChanged()
             }
         }
+    }
+
+    /**
+     * Records one play of [path], once per track.
+     *
+     * The counter lives in the database, so it survives the app being closed
+     * and it is the same number the "Most played" list is sorted by. Only the
+     * service knows when a track actually started, which is why the count is
+     * taken here rather than in the UI.
+     */
+    private fun notePlay(path: String?) {
+        if (path.isNullOrBlank() || path == lastCountedPath) return
+        lastCountedPath = path
+        scope.launch { database.trackDao().bumpPlayCount(path, System.currentTimeMillis()) }
     }
 
     /**
