@@ -22,6 +22,7 @@ import com.audiocat.ui.files.BatchRenameDialog
 import com.audiocat.ui.files.FileRow
 import com.audiocat.ui.files.FilesAdapter
 import com.audiocat.ui.files.RenameRunner
+import com.audiocat.ui.common.settleUpdates
 import com.audiocat.ui.playing.PlaylistPickerDialog
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.combine
@@ -106,13 +107,15 @@ class SongDetailFragment : Fragment(R.layout.fragment_song_detail) {
     /** The song list, the selection bar and the per-song actions. */
     private fun setUpList(binding: FragmentSongDetailBinding, renamer: RenameRunner) {
         val listAdapter = FilesAdapter(
-            artworkOf = { app.artwork.fileByName(it.track.artPath) },
             onRowClick = ::onRowClicked,
             onRowLongClick = { row -> selectionBar?.toggle(row.path) },
             onMoreClick = { row -> actionSheet?.show(row.track) },
         )
         adapter = listAdapter
         binding.detailList.layoutManager = LinearLayoutManager(requireContext())
+        // The rows are repainted, never cross-faded: a list of songs that
+        // blinks while it is being read is worse than one that does not move.
+        binding.detailList.settleUpdates()
         binding.detailList.adapter = listAdapter
 
         val bar = SelectionBar(binding)
@@ -187,7 +190,11 @@ class SongDetailFragment : Fragment(R.layout.fragment_song_detail) {
             else -> tracks.sortedFor(sort)
         }
         val active = filterChips?.active().orEmpty()
-        val rows = currentTracks.map(::FileRow).filter { row -> active.all { it.matches(row) } }
+        // The most played list is a list of statistics, so its rows carry
+        // the number of plays.
+        val showPlays = target is SongTarget.MostPlayed
+        val rows = currentTracks.map { track -> FileRow(track, showPlays) }
+            .filter { row -> active.all { it.matches(row) } }
         visibleRows = rows
         adapter?.submitList(rows)
         binding?.detailEmpty?.isVisible = rows.isEmpty()

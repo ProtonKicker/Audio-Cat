@@ -74,6 +74,14 @@
         <!-- plate attribute for docked bars -->
         <item name="audioPlateBottom">@color/plate</item>
 
+        <!--
+          The app has one window and never navigates between activities, so the
+          window transitions only ever played while the theme flipped: the
+          whole screen zoomed in and out of a flash. The window changes
+          without animating.
+        -->
+        <item name="android:windowAnimationStyle">@style/Animation.AudioCat.None</item>
+
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">@bool/light_status_bar</item>
@@ -91,6 +99,14 @@
 
     <style name="Theme.AudioCat.Dark" parent="Theme.AudioCat">
         <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- A window that changes without a transition of its own. -->
+    <style name="Animation.AudioCat.None" parent="">
+        <item name="android:activityOpenEnterAnimation">@null</item>
+        <item name="android:activityOpenExitAnimation">@null</item>
+        <item name="android:activityCloseEnterAnimation">@null</item>
+        <item name="android:activityCloseExitAnimation">@null</item>
     </style>
 
     <style name="ShapeAppearance.AudioCat.None" parent="">

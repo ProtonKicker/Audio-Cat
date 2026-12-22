@@ -7,6 +7,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.audiocat.R
 import com.audiocat.data.db.Playlist
 import com.audiocat.databinding.ItemPlaylistBinding
+import com.audiocat.ui.common.diffRows
 
 /** A playlist together with its track count, as rendered by the list. */
 data class PlaylistRow(val playlist: Playlist, val trackCount: Int)
@@ -25,10 +26,23 @@ class PlaylistRowAdapter(
 
     private val items = mutableListOf<PlaylistRow>()
 
+    /**
+     * Replaces the rows with [rows], touching only the rows that changed.
+     *
+     * The sheet and the picker both re-read the playlists whenever something
+     * changes, and redrawing the whole sheet for that made it flash.
+     */
     fun submitList(rows: List<PlaylistRow>) {
+        val previous = items.toList()
+        if (previous == rows) return
+        val diff = diffRows(
+            previous,
+            rows,
+            sameRow = { old, new -> old.playlist.id == new.playlist.id },
+        )
         items.clear()
         items.addAll(rows)
-        notifyDataSetChanged()
+        diff.dispatchUpdatesTo(this)
     }
 
     override fun getItemCount(): Int = items.size

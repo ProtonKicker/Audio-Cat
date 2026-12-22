@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Holds the animator that is currently moving a text colour, so a second
+      move replaces the first one instead of fighting it.
+    -->
+    <item name="tag_color_animator" type="id" />
+</resources>

@@ -3,6 +3,7 @@ package com.audiocat.ui.songs
 import androidx.core.view.isVisible
 import com.audiocat.R
 import com.audiocat.databinding.FragmentSongDetailBinding
+import com.audiocat.ui.common.Motion
 
 /**
  * The action bar that slides in while rows are selected.
@@ -22,6 +23,14 @@ class SelectionBar(private val binding: FragmentSongDetailBinding) {
 
     /** Called whenever the selection changed, so the rows can repaint. */
     var onChanged: (() -> Unit)? = null
+
+    /**
+     * Counts the movements of the bar.
+     *
+     * A bar that is on its way down must not take the bar down with it when
+     * the user selects another row while it is still moving.
+     */
+    private var moveToken = 0
 
     /**
      * Wires the buttons.
@@ -80,14 +89,56 @@ class SelectionBar(private val binding: FragmentSongDetailBinding) {
     /** True when [path] is selected. */
     fun isSelected(path: String): Boolean = path in selected
 
-    /** Shows the bar with the number of selected tracks. */
+    /**
+     * Shows the bar with the number of selected tracks.
+     *
+     * The bar comes up from the edge instead of appearing out of nowhere: a
+     * control that pops into place reads as a mistake.
+     */
     fun show(count: Int) {
-        binding.selectionBar.isVisible = true
+        val bar = binding.selectionBar
         binding.selectionCount.text = binding.root.context.getString(R.string.files_selected, count)
+        moveToken += 1
+        if (!bar.isVisible) {
+            bar.isVisible = true
+            bar.alpha = 0f
+            bar.translationY = travel()
+        }
+        bar.animate().cancel()
+        bar.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(Motion.SCREEN_IN_MS)
+            .setInterpolator(Motion.SETTLE)
+            .start()
     }
 
-    /** Hides the bar. */
+    /** Takes the bar back down. */
     fun hide() {
-        binding.selectionBar.isVisible = false
+        val bar = binding.selectionBar
+        if (!bar.isVisible) return
+        val token = ++moveToken
+        bar.animate().cancel()
+        bar.animate()
+            .alpha(0f)
+            .translationY(travel())
+            .setDuration(Motion.SCREEN_OUT_MS)
+            .setInterpolator(Motion.SETTLE)
+            .withEndAction {
+                if (token != moveToken) return@withEndAction
+                bar.isVisible = false
+                bar.alpha = 1f
+                bar.translationY = 0f
+            }
+            .start()
+    }
+
+    /** How far the bar travels when it moves. */
+    private fun travel(): Float =
+        TRAVEL_DP * binding.root.resources.displayMetrics.density
+
+    private companion object {
+        /** The travel of the bar, in dp. */
+        const val TRAVEL_DP = 24f
     }
 }

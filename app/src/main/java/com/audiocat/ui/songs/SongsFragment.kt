@@ -20,6 +20,7 @@ import com.audiocat.data.db.Track
 import com.audiocat.databinding.FragmentSongsBinding
 import com.audiocat.playback.PlayerConnection
 import com.audiocat.ui.common.Formatters
+import com.audiocat.ui.common.settleUpdates
 import com.audiocat.ui.playing.observePlaylistRows
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.combine
@@ -81,6 +82,7 @@ class SongsFragment : Fragment(R.layout.fragment_songs) {
         tileAdapter = adapter
         // One wide row per playlist: the name deserves the whole width.
         binding.playlistTiles.layoutManager = LinearLayoutManager(requireContext())
+        binding.playlistTiles.settleUpdates()
         binding.playlistTiles.adapter = adapter
 
         binding.tileAllMusic.setOnClickListener { openDetail(SongTarget.AllMusic) }
@@ -112,16 +114,25 @@ class SongsFragment : Fragment(R.layout.fragment_songs) {
                                 libraryCount,
                                 libraryCount,
                             )
-                            val mostPlayed = minOf(libraryCount, MOST_PLAYED_LIMIT)
+                        }
+                }
+                launch {
+                    // How many songs were really played, not how many the
+                    // library holds: on a fresh install both lists are empty.
+                    combine(
+                        app.database.trackDao().observePlayedCount(),
+                        app.database.trackDao().observeRecentlyPlayedCount(),
+                    ) { played, recent -> played to recent }
+                        .collect { (played, recent) ->
                             binding.tileMostPlayedCount.text = resources.getQuantityString(
                                 R.plurals.playlist_track_count,
-                                mostPlayed,
-                                mostPlayed,
+                                minOf(played, MOST_PLAYED_LIMIT),
+                                minOf(played, MOST_PLAYED_LIMIT),
                             )
                             binding.tileRecentCount.text = resources.getQuantityString(
                                 R.plurals.playlist_track_count,
-                                mostPlayed,
-                                mostPlayed,
+                                minOf(recent, MOST_PLAYED_LIMIT),
+                                minOf(recent, MOST_PLAYED_LIMIT),
                             )
                         }
                 }
@@ -143,9 +154,21 @@ class SongsFragment : Fragment(R.layout.fragment_songs) {
         }
     }
 
-    /** Opens the songs of one list. */
+    /**
+     * Opens the songs of one list.
+     *
+     * The list fades in over the grid and fades out into it again on the way
+     * back. It does not slide: the app has one visual language, flat and
+     * quiet, and a screen that flies sideways belongs to another one.
+     */
     private fun openDetail(target: SongTarget) {
         childFragmentManager.beginTransaction()
+            .setCustomAnimations(
+                R.anim.screen_fade_in,
+                R.anim.screen_fade_out,
+                R.anim.screen_fade_in,
+                R.anim.screen_fade_out,
+            )
             .replace(R.id.detailContainer, SongDetailFragment.newInstance(target))
             .addToBackStack(null)
             .commit()
@@ -179,11 +202,20 @@ class SongsFragment : Fragment(R.layout.fragment_songs) {
         (requireActivity() as MainActivity).showPlayer()
     }
 
-    /** Shows the grid or the open list, whichever the back stack says. */
+    /**
+     * Shows the grid or the open list, whichever the back stack says.
+     *
+     * The container of the open list stays visible even while the list is
+     * closing: the list fades out over the grid, and the grid is what it fades
+     * into. Hiding the container would cut that movement in half.
+     */
     private fun syncDetailVisibility() {
         val open = childFragmentManager.backStackEntryCount > 0
         binding?.homeRoot?.isVisible = !open
-        binding?.detailContainer?.isVisible = open
+        binding?.detailContainer?.isVisible = true
+        // A list is made from the home screen, not from inside another list:
+        // the button belongs to the level the user is standing on.
+        binding?.fabNewPlaylist?.isVisible = !open
         backCallback.isEnabled = open
     }
 

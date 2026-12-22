@@ -12,6 +12,7 @@ import com.audiocat.AudioCatApp
 import com.audiocat.R
 import com.audiocat.data.db.Playlist
 import com.audiocat.databinding.DialogTextInputBinding
+import com.audiocat.ui.common.settleUpdates
 import com.audiocat.databinding.SheetPlaylistsBinding
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -47,6 +48,7 @@ class PlaylistPickerDialog : BottomSheetDialogFragment() {
 
         val adapter = PlaylistRowAdapter(showDelete = false, onClick = ::addToPlaylist)
         binding.playlistList.layoutManager = LinearLayoutManager(requireContext())
+        binding.playlistList.settleUpdates()
         binding.playlistList.adapter = adapter
         binding.btnNewPlaylist.setOnClickListener { promptNewPlaylist() }
 

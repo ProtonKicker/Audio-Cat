@@ -40,7 +40,7 @@ interface TrackDao {
      */
     @Query(
         """
-        SELECT * FROM tracks WHERE unlisted = 0
+        SELECT * FROM tracks WHERE unlisted = 0 AND play_count > 0
         ORDER BY play_count DESC, date_added DESC, title COLLATE NOCASE ASC
         """,
     )
@@ -49,13 +49,21 @@ interface TrackDao {
     @Query("SELECT * FROM tracks WHERE unlisted = 0")
     suspend fun visibleOnce(): List<Track>
 
+    /** How many songs have been played at least once. */
+    @Query("SELECT COUNT(*) FROM tracks WHERE unlisted = 0 AND play_count > 0")
+    fun observePlayedCount(): Flow<Int>
+
+    /** How many songs have been played recently enough to be worth listing. */
+    @Query("SELECT COUNT(*) FROM tracks WHERE unlisted = 0 AND last_played_at > 0")
+    fun observeRecentlyPlayedCount(): Flow<Int>
+
     @Query("SELECT * FROM tracks ORDER BY title COLLATE NOCASE ASC")
     suspend fun allOnce(): List<Track>
 
     /** The library ordered by how often each track has been played. */
     @Query(
         """
-        SELECT * FROM tracks WHERE unlisted = 0
+        SELECT * FROM tracks WHERE unlisted = 0 AND play_count > 0
         ORDER BY play_count DESC, date_added DESC, title COLLATE NOCASE ASC
         """,
     )
@@ -143,7 +151,7 @@ interface TrackDao {
     /** The library ordered by when each track was last played. */
     @Query(
         """
-        SELECT * FROM tracks WHERE unlisted = 0
+        SELECT * FROM tracks WHERE unlisted = 0 AND last_played_at > 0
         ORDER BY last_played_at DESC, play_count DESC, date_added DESC
         """,
     )

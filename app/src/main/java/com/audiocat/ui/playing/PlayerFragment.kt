@@ -22,6 +22,7 @@ import com.audiocat.playback.PlayerConnection
 import com.audiocat.ui.common.ArtworkLoader
 import com.audiocat.ui.common.Formatters
 import com.audiocat.ui.common.SpeedPicker
+import com.audiocat.ui.common.settleUpdates
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.combine
@@ -57,6 +58,13 @@ class PlayerFragment : Fragment(R.layout.fragment_now_playing) {
         binding.bigShuffle.setOnClickListener { player.setShuffle(!player.shuffle.value) }
         binding.bigRepeat.setOnClickListener { player.cycleRepeat() }
         binding.btnSpeed.setOnClickListener { SpeedPicker.show(requireContext()) }
+        // Putting the song that plays into a list is something a user does
+        // while the song is playing, so the button belongs on this page.
+        binding.btnAddToPlaylist.setOnClickListener {
+            val path = player.currentTrack.value?.path ?: return@setOnClickListener
+            PlaylistPickerDialog.newInstance(listOf(path))
+                .show(parentFragmentManager, PlaylistPickerDialog.TAG)
+        }
         // Tapping the cover opens the cover sheet for whatever is playing: that
         // is where a user looks when they want to change the picture.
         binding.bigArt.setOnClickListener {
@@ -99,6 +107,9 @@ class PlayerFragment : Fragment(R.layout.fragment_now_playing) {
         binding.playerQueueList.layoutManager = LinearLayoutManager(requireContext()).apply {
             reverseLayout = true
         }
+        // The queue repaints the rows that changed and leaves the rest
+        // alone, so the list never cross-fades under the finger.
+        binding.playerQueueList.settleUpdates()
         binding.playerQueueList.adapter = adapter
         attachDragToReorder(binding.playerQueueList, adapter)
     }
@@ -130,6 +141,24 @@ class PlayerFragment : Fragment(R.layout.fragment_now_playing) {
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
 
             override fun isLongPressDragEnabled(): Boolean = false
+
+            override fun onSelectedChanged(
+                viewHolder: RecyclerView.ViewHolder?,
+                actionState: Int,
+            ) {
+                super.onSelectedChanged(viewHolder, actionState)
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
+                    adapter.isDragging = true
+                }
+            }
+
+            override fun clearView(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+            ) {
+                super.clearView(recyclerView, viewHolder)
+                adapter.isDragging = false
+            }
         }
         val helper = ItemTouchHelper(callback)
         helper.attachToRecyclerView(list)
@@ -204,11 +233,6 @@ class PlayerFragment : Fragment(R.layout.fragment_now_playing) {
                             items.size,
                             items.size,
                         )
-                    }
-                }
-                launch {
-                    player.queueTitle.collect { title ->
-                        binding.queueSource.text = title ?: getString(R.string.queue_title)
                     }
                 }
             }

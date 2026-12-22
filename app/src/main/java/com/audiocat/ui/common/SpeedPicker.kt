@@ -18,9 +18,15 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 @AndroidXOptIn(UnstableApi::class)
 object SpeedPicker {
 
-    /** Presets offered by the picker; the Effects slider covers the full 0.25-4x range. */
+    /**
+     * Presets offered by the picker.
+     *
+     * The ladder stops at twice the speed. Beyond that a song is a caricature
+     * of itself, and the steps that far up are used so rarely that they only
+     * take up room in the list.
+     */
     @Suppress("MagicNumber") // the speed ladder is a design constant, not math
-    private val SPEED_OPTIONS = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 4f)
+    private val SPEED_OPTIONS = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
     private fun matches(a: Float, b: Float): Boolean = kotlin.math.abs(a - b) < TOLERANCE
 

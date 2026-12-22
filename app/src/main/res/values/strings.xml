@@ -63,7 +63,7 @@
 
     <!-- Songs tab -->
     <string name="songs_title">Lists</string>
-    <string name="songs_your_playlists">Your playlists</string>
+    <string name="songs_your_playlists">Custom playlists</string>
     <string name="songs_no_playlists">No playlists yet.\nTap + to make one.</string>
     <string name="songs_all_music">All music</string>
     <string name="songs_most_played">Most played</string>

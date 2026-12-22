@@ -135,7 +135,7 @@ class SettingsStore(context: Context) {
             resumeOnHeadphones = prefs.getBoolean(KEY_RESUME, defaults.resumeOnHeadphones),
             pauseOnHeadphonesDisconnect =
                 prefs.getBoolean(KEY_PAUSE_DISCONNECT, defaults.pauseOnHeadphonesDisconnect),
-            playbackSpeed = prefs.getFloat(KEY_SPEED, defaults.playbackSpeed).coerceIn(0.25f, 4f),
+            playbackSpeed = prefs.getFloat(KEY_SPEED, defaults.playbackSpeed).coerceIn(0.25f, 2f),
             playbackPitch = prefs.getFloat(KEY_PITCH, defaults.playbackPitch).coerceIn(0.5f, 2f),
             effectsEnabled = prefs.getBoolean(KEY_EFFECTS, defaults.effectsEnabled),
             activePreset = prefs.getString(KEY_ACTIVE_PRESET, defaults.activePreset),
@@ -201,6 +201,6 @@ class SettingsStore(context: Context) {
         const val MIN_MIN_DURATION_SECONDS = 10
 
         /** The longest threshold the settings screen offers. */
-        const val MAX_MIN_DURATION_SECONDS = 60
+        const val MAX_MIN_DURATION_SECONDS = 120
     }
 }

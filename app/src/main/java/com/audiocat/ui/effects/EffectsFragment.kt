@@ -17,6 +17,7 @@ import com.audiocat.R
 import com.audiocat.data.SettingsStore
 import com.audiocat.databinding.DialogTextInputBinding
 import com.audiocat.databinding.FragmentEffectsBinding
+import com.audiocat.ui.common.settleUpdates
 import com.audiocat.effects.EffectPreset
 import com.audiocat.effects.EffectsEngine
 import com.audiocat.effects.EqBand
@@ -74,6 +75,7 @@ class EffectsFragment : Fragment(R.layout.fragment_effects) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         presets = EffectPresetsStore(requireContext())
         presetAdapter = PresetAdapter(onClick = ::applyPreset, onLongClick = ::confirmDeletePreset)
+        binding.presetList.settleUpdates()
         binding.presetList.adapter = presetAdapter
 
         buildReverbChips()
@@ -395,7 +397,7 @@ class EffectsFragment : Fragment(R.layout.fragment_effects) {
         const val DEFAULT_SPEED = 1.0f
         const val DEFAULT_PITCH = 1.0f
         const val MIN_SPEED = 0.25f
-        const val MAX_SPEED = 4.0f
+        const val MAX_SPEED = 2.0f
         const val MIN_PITCH = 0.5f
         const val MAX_PITCH = 2.0f
 
