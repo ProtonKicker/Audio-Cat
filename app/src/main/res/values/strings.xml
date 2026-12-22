@@ -3,27 +3,12 @@
     <string name="app_name">Audio Cat</string>
 
     <!-- Bottom navigation -->
-    <string name="tab_playing">Playing</string>
     <string name="tab_player">Player</string>
-    <string name="tab_playlist">Playlist</string>
     <string name="tab_effects">Effects</string>
-    <string name="tab_files">Files</string>
+    <string name="tab_songs">Songs</string>
     <string name="tab_settings">Settings</string>
 
     <!-- Library -->
-    <string name="library_all_songs">All songs</string>
-    <string name="library_empty">Nothing here yet</string>
-    <string name="library_empty_hint">Add a folder to scan, or run a scan from Settings.</string>
-    <string name="library_search_hint">Search title, artist, album</string>
-    <plurals name="library_count">
-        <item quantity="one">%1$d track</item>
-        <item quantity="other">%1$d tracks</item>
-    </plurals>
-    <string name="library_filter">Filter</string>
-    <string name="library_filter_audio">Audio only</string>
-    <string name="library_filter_video">Video only</string>
-    <string name="library_filter_empty">Nothing matches</string>
-    <string name="library_filter_empty_hint">No songs match this filter and search. Try clearing one of them.</string>
     <string name="library_unlisted_badge">Unlisted</string>
     <string name="library_video_badge">Video</string>
 
@@ -41,6 +26,8 @@
     <string name="repeat_off">Repeat off</string>
     <string name="repeat_all">Repeat all</string>
     <string name="action_queue">Queue</string>
+    <string name="action_play_next">Play next</string>
+    <string name="action_open_files">Open in file manager</string>
     <string name="action_speed">Playback speed</string>
     <string name="action_cover">Change cover</string>
     <string name="action_more">More actions</string>
@@ -55,8 +42,6 @@
     <string name="quick_repeat_all">Loop all</string>
     <string name="quick_repeat_one">Repeat one</string>
     <string name="queue_empty">The queue is empty.</string>
-    <string name="queue_clear">Clear queue</string>
-    <string name="queue_now_playing">Now playing</string>
     <string name="queue_remove">Remove from queue</string>
 
     <!-- Effects -->
@@ -74,8 +59,21 @@
     <string name="effects_flat">Flat</string>
     <string name="effects_enabled">Enable effects</string>
 
+    <!-- Songs tab -->
+    <string name="songs_title">Songs</string>
+    <string name="songs_your_playlists">Your playlists</string>
+    <string name="songs_no_playlists">No playlists yet.\nTap + to make one.</string>
+    <string name="songs_all_music">All music</string>
+    <string name="songs_most_played">Most played</string>
+    <string name="songs_recent">Recent</string>
+    <string name="songs_new_playlist">New playlist</string>
+    <string name="songs_empty">Nothing here yet</string>
+    <string name="songs_nothing_to_open">There is nothing to open yet</string>
+
+    <!-- Player queue -->
+    <string name="player_queue_section">Queue</string>
+
     <!-- Files -->
-    <string name="files_title">Files</string>
     <string name="files_selected">%1$d selected</string>
     <string name="files_unlist">Unlist</string>
     <string name="files_relist">Relist</string>
@@ -86,7 +84,10 @@
     <string name="files_delete_confirm_single">Permanently delete "%1$s" from storage? This cannot be undone.</string>
     <string name="files_info">File info</string>
     <string name="files_add_playlist">Add to playlist</string>
-    <string name="files_empty">No files scanned yet</string>
+    <string name="files_folder">Folder: %1$s</string>
+    <string name="files_open_failed">No app on this device can open that</string>
+    <string name="files_deleted">Deleted %1$d file(s)</string>
+    <string name="files_delete_failed">%1$d file(s) could not be deleted</string>
 
     <!-- Batch rename -->
     <string name="rename_title">Batch rename</string>
@@ -105,8 +106,6 @@
     <!-- Playlists -->
     <string name="playlists_title">Playlists</string>
     <string name="playlist_new">New playlist</string>
-    <string name="playlist_expand">Expand playlists</string>
-    <string name="playlist_picker">All playlists</string>
     <string name="playlist_name">Playlist name</string>
     <string name="playlist_create">Create</string>
     <string name="playlist_delete">Delete playlist</string>
@@ -114,12 +113,8 @@
     <string name="playlist_empty">No playlists yet</string>
     <string name="playlist_added">Added to %1$s</string>
     <string name="playlist_duplicate">Already in %1$s</string>
-    <string name="playlist_add_to">Add to playlist</string>
     <string name="playlist_remove_from">Remove from playlist</string>
-    <string name="playlist_pick">Choose a playlist</string>
     <string name="playlist_rename">Rename</string>
-    <string name="playlist_edit_tracks">Edit tracks</string>
-    <string name="playlist_play_all">Play all</string>
     <string name="playlist_empty_cannot_play">This playlist has no tracks yet</string>
 
     <!-- Pluralised so counts read naturally in every locale. -->
