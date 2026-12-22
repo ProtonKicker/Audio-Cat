@@ -38,8 +38,6 @@
     <ID>MagicNumber:EqBandAdapter.kt$100f</ID>
     <ID>MagicNumber:EqBandAdapter.kt$1_000</ID>
     <ID>MagicNumber:EqBandAdapter.kt$1_000f</ID>
-    <ID>MagicNumber:FilesFragment.kt$FilesFragment$1000</ID>
-    <ID>MagicNumber:FilesFragment.kt$FilesFragment$3</ID>
     <ID>MagicNumber:Formatters.kt$Formatters$1000</ID>
     <ID>MagicNumber:Formatters.kt$Formatters$1000.0</ID>
     <ID>MagicNumber:Formatters.kt$Formatters$12</ID>
@@ -47,9 +45,6 @@
     <ID>MagicNumber:Formatters.kt$Formatters$30</ID>
     <ID>MagicNumber:Formatters.kt$Formatters$3600</ID>
     <ID>MagicNumber:Formatters.kt$Formatters$60</ID>
-    <ID>MagicNumber:NowPlayingSheet.kt$NowPlayingSheet$1000</ID>
-    <ID>MagicNumber:NowPlayingSheet.kt$NowPlayingSheet.&lt;no name provided&gt;$1000</ID>
-    <ID>MagicNumber:NowPlayingSheet.kt$NowPlayingSheet.&lt;no name provided&gt;$1000f</ID>
     <ID>MagicNumber:PlaybackService.kt$PlaybackService$10_000</ID>
     <ID>MagicNumber:PlaybackService.kt$PlaybackService$15_000</ID>
     <ID>MagicNumber:PlaybackService.kt$PlaybackService$1_500</ID>
@@ -58,7 +53,6 @@
     <ID>MagicNumber:PlayerFragment.kt$PlayerFragment$1000</ID>
     <ID>MagicNumber:PlayerFragment.kt$PlayerFragment.&lt;no name provided&gt;$1000</ID>
     <ID>MagicNumber:PlayerFragment.kt$PlayerFragment.&lt;no name provided&gt;$1000f</ID>
-    <ID>MagicNumber:PlaylistFragment.kt$PlaylistFragment$1000</ID>
     <ID>MagicNumber:RenamePlanner.kt$RenamePlanner$10</ID>
     <ID>MagicNumber:SettingsFragment.kt$SettingsFragment$1000</ID>
     <ID>MagicNumber:SettingsFragment.kt$SettingsFragment$20</ID>
@@ -90,7 +84,6 @@
     <ID>ReturnCount:PlaybackService.kt$PlaybackService$fun moveInQueue(from: Int, to: Int)</ID>
     <ID>ReturnCount:PlaybackService.kt$PlaybackService$fun removeFromQueue(playOrderPosition: Int)</ID>
     <ID>ReturnCount:PlaybackService.kt$PlaybackService$private fun applyCursor(next: PlaybackQueue)</ID>
-    <ID>ReturnCount:PlaylistDetailSheet.kt$PlaylistDetailSheet.&lt;no name provided&gt;$override fun onMove( recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder, ): Boolean</ID>
     <ID>ReturnCount:RenamePlanner.kt$RenamePlanner$fun validate(plan: List&lt;RenamePlanItem&gt;, existingPaths: Set&lt;String&gt;): String?</ID>
     <ID>ReturnCount:RenamePlanner.kt$RenamePlanner$private fun applyReplacements(base: String, pattern: RenamePattern): String</ID>
     <ID>TooGenericExceptionCaught:ArtworkStore.kt$ArtworkStore$e: Exception</ID>
@@ -103,21 +96,15 @@
     <ID>TooManyFunctions:EffectsEngine.kt$EffectsEngine</ID>
     <ID>TooManyFunctions:EffectsFragment.kt$EffectsFragment : Fragment</ID>
     <ID>TooManyFunctions:FileOperations.kt$FileOperations</ID>
-    <ID>TooManyFunctions:FilesFragment.kt$FilesFragment : Fragment</ID>
     <ID>TooManyFunctions:PlaybackQueue.kt$QueueEngine</ID>
     <ID>TooManyFunctions:PlaybackService.kt$PlaybackService : MediaSessionService</ID>
     <ID>TooManyFunctions:PlayerConnection.kt$PlayerConnection</ID>
     <ID>TooManyFunctions:PlaylistDao.kt$PlaylistTrackDao</ID>
-    <ID>TooManyFunctions:PlaylistFragment.kt$PlaylistFragment : Fragment</ID>
     <ID>TooManyFunctions:ScanCoordinator.kt$ScanCoordinator</ID>
     <ID>TooManyFunctions:SettingsFragment.kt$SettingsFragment : Fragment</ID>
     <ID>TooManyFunctions:TrackDao.kt$TrackDao</ID>
     <ID>UnusedParameter:Formatters.kt$Formatters$context: Context</ID>
-    <ID>UnusedParameter:PlaylistFragment.kt$PlaylistFragment$binding: FragmentPlaylistBinding</ID>
     <ID>UnusedParameter:SettingsFragment.kt$SettingsFragment$checkedIndex: Int</ID>
-    <ID>UnusedPrivateMember:PlaylistFragment.kt$PlaylistFragment$private fun promptRename(playlist: Playlist)</ID>
-    <ID>UnusedPrivateMember:PlaylistFragment.kt$PlaylistFragment$private fun snack(@StringRes message: Int)</ID>
     <ID>UnusedPrivateProperty:LibraryScanner.kt$private const val TAG = "LibraryScanner"</ID>
-    <ID>UnusedPrivateProperty:PlaylistLaneAdapter.kt$PlaylistLaneAdapter$private val onMoved: (from: Int, to: Int) -&gt; Unit = { _, _ -&gt; }</ID>
   </CurrentIssues>
 </SmellBaseline>
