@@ -47,6 +47,28 @@ object PlaylistEditor {
         }
     }
 
+    /**
+     * Asks what to do with a playlist.
+     *
+     * A long press offers the two things that can be done to one: rename it
+     * or delete it.
+     */
+    fun promptActions(fragment: Fragment, playlist: Playlist) {
+        val labels = arrayOf(
+            fragment.getString(R.string.playlist_rename),
+            fragment.getString(R.string.action_delete),
+        )
+        MaterialAlertDialogBuilder(fragment.requireContext())
+            .setTitle(playlist.name)
+            .setItems(labels) { _, which ->
+                when (which) {
+                    0 -> promptRename(fragment, playlist)
+                    else -> confirmDelete(fragment, playlist)
+                }
+            }
+            .show()
+    }
+
     /** Asks whether [playlist] should really be deleted. */
     fun confirmDelete(fragment: Fragment, playlist: Playlist) {
         MaterialAlertDialogBuilder(fragment.requireContext())

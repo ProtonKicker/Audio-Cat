@@ -5,6 +5,10 @@
   The cover used to fill the top of this page. It is gone: the queue of the
   list that is playing takes that space instead, because knowing what comes
   next is more useful during playback than a picture.
+
+  The order is deliberate. The queue sits on top, the song that is playing
+  sits directly above the transport controls, and the controls stay within
+  thumb reach at the bottom of the screen.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -18,99 +22,11 @@
     android:paddingEnd="16dp"
     android:paddingBottom="12dp">
 
-    <!-- What is playing now: a small cover, the title and the artist. -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <com.audiocat.ui.common.RoundArtImageView
-            android:id="@+id/bigArt"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:clickable="true"
-            android:contentDescription="@string/action_cover"
-            android:focusable="true"
-            android:scaleType="centerCrop"
-            android:src="@drawable/art_default"
-            app:artKeepSquare="true" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/bigTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/now_playing_nothing"
-                android:textAppearance="?attr/textAppearanceTitleLarge" />
-
-            <TextView
-                android:id="@+id/bigArtist"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/now_playing_unknown_artist"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?android:attr/textColorSecondary" />
-        </LinearLayout>
-
-        <!-- Speed belongs next to what is playing, not on a row of its own. -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnSpeed"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:contentDescription="@string/action_speed"
-            android:textSize="14sp" />
-    </LinearLayout>
-
-    <SeekBar
-        android:id="@+id/bigSeek"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:max="1000" />
-
-    <LinearLayout
-        android:id="@+id/bigPositionRow"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/bigPosition"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="0:00"
-            android:textAppearance="?attr/textAppearanceLabelMedium" />
-
-        <TextView
-            android:id="@+id/bigDuration"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="end"
-            android:text="0:00"
-            android:textAppearance="?attr/textAppearanceLabelMedium" />
-    </LinearLayout>
-
     <!-- The queue of the list that is playing. -->
     <LinearLayout
         android:id="@+id/queuePanel"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="12dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -167,11 +83,99 @@
         </FrameLayout>
     </LinearLayout>
 
+    <!-- What is playing now: a small cover, the title and the artist. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.audiocat.ui.common.RoundArtImageView
+            android:id="@+id/bigArt"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:clickable="true"
+            android:contentDescription="@string/action_cover"
+            android:focusable="true"
+            android:scaleType="centerCrop"
+            android:src="@drawable/art_default"
+            app:artKeepSquare="true" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/bigTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/now_playing_nothing"
+                android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+            <TextView
+                android:id="@+id/bigArtist"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/now_playing_unknown_artist"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?android:attr/textColorSecondary" />
+        </LinearLayout>
+
+        <!-- Speed belongs next to what is playing, not on a row of its own. -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSpeed"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:contentDescription="@string/action_speed"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <SeekBar
+        android:id="@+id/bigSeek"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:max="1000" />
+
+    <LinearLayout
+        android:id="@+id/bigPositionRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/bigPosition"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="0:00"
+            android:textAppearance="?attr/textAppearanceLabelMedium" />
+
+        <TextView
+            android:id="@+id/bigDuration"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="end"
+            android:text="0:00"
+            android:textAppearance="?attr/textAppearanceLabelMedium" />
+    </LinearLayout>
+
     <LinearLayout
         android:id="@+id/bigControls"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:gravity="center"
         android:orientation="horizontal">
 

@@ -98,6 +98,32 @@
         <item name="cornerSize">0dp</item>
     </style>
 
+    <!--
+      The navigation bar is shorter than the Material default of 80dp. Three
+      tabs are enough; the vertical space belongs to the pages, not to the bar
+      that switches between them.
+    -->
+    <style name="Widget.AudioCat.BottomNavigationView" parent="Widget.Material3.BottomNavigationView">
+        <item name="android:minHeight">48dp</item>
+        <item name="itemIconSize">20dp</item>
+        <item name="itemPaddingTop">2dp</item>
+        <item name="itemPaddingBottom">2dp</item>
+        <item name="itemActiveIndicatorStyle">@style/Widget.AudioCat.BottomNavigationView.ActiveIndicator</item>
+        <item name="activeIndicatorLabelPadding">2dp</item>
+        <item name="itemTextAppearanceActive">@style/TextAppearance.AudioCat.NavLabel</item>
+        <item name="itemTextAppearanceInactive">@style/TextAppearance.AudioCat.NavLabel</item>
+    </style>
+
+    <!-- The indicator is off in this app; its height still sets the bar's height. -->
+    <style name="Widget.AudioCat.BottomNavigationView.ActiveIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:height">24dp</item>
+        <item name="android:width">52dp</item>
+    </style>
+
+    <style name="TextAppearance.AudioCat.NavLabel" parent="TextAppearance.AudioCat.Micro">
+        <item name="android:textSize">10sp</item>
+    </style>
+
     <style name="Widget.AudioCat.SeekBar" parent="Widget.AppCompat.SeekBar">
         <item name="android:maxHeight">3dp</item>
         <item name="android:minHeight">3dp</item>

@@ -13,15 +13,16 @@ import com.audiocat.databinding.ItemSongTileBinding
 data class PlaylistTile(val playlist: Playlist, val trackCount: Int)
 
 /**
- * The playlist tiles of the folder group on the Songs home screen.
+ * The playlist rows of the folder group on the Songs home screen.
  *
  * A tap opens the playlist, the corner button plays it without opening it, and
- * a long press renames it - the three gestures the home screen offers.
+ * a long press asks what to do with it - the three gestures the home screen
+ * offers.
  */
 class PlaylistTileAdapter(
     private val onOpen: (Playlist) -> Unit,
     private val onPlay: (Playlist) -> Unit,
-    private val onRename: (Playlist) -> Unit,
+    private val onMenu: (Playlist) -> Unit,
 ) : ListAdapter<PlaylistTile, PlaylistTileAdapter.TileHolder>(DIFF) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TileHolder =
@@ -48,7 +49,7 @@ class PlaylistTileAdapter(
                 if (position == RecyclerView.NO_POSITION) {
                     false
                 } else {
-                    onRename(getItem(position).playlist)
+                    onMenu(getItem(position).playlist)
                     true
                 }
             }

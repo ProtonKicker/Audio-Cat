@@ -11,7 +11,7 @@ import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.audiocat.AudioCatApp
 import com.audiocat.MainActivity
 import com.audiocat.R
@@ -76,10 +76,11 @@ class SongsFragment : Fragment(R.layout.fragment_songs) {
         val adapter = PlaylistTileAdapter(
             onOpen = { playlist -> openDetail(SongTarget.Playlist(playlist.id, playlist.name)) },
             onPlay = ::playPlaylist,
-            onRename = { playlist -> PlaylistEditor.promptRename(this, playlist) },
+            onMenu = { playlist -> PlaylistEditor.promptActions(this, playlist) },
         )
         tileAdapter = adapter
-        binding.playlistTiles.layoutManager = GridLayoutManager(requireContext(), PLAYLIST_COLUMNS)
+        // One wide row per playlist: the name deserves the whole width.
+        binding.playlistTiles.layoutManager = LinearLayoutManager(requireContext())
         binding.playlistTiles.adapter = adapter
 
         binding.tileAllMusic.setOnClickListener { openDetail(SongTarget.AllMusic) }
@@ -192,10 +193,5 @@ class SongsFragment : Fragment(R.layout.fragment_songs) {
         tileAdapter = null
         binding = null
         super.onDestroyView()
-    }
-
-    private companion object {
-        /** The playlist folder is two columns wide. */
-        const val PLAYLIST_COLUMNS = 2
     }
 }
