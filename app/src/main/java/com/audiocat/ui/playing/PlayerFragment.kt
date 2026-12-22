@@ -3,11 +3,15 @@ package com.audiocat.ui.playing
 import android.os.Bundle
 import android.view.View
 import androidx.annotation.OptIn as AndroidXOptIn
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.util.UnstableApi
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.audiocat.AudioCatApp
 import com.audiocat.MainActivity
 import com.audiocat.R
@@ -22,17 +26,21 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
- * Player tab: the full-page transport surface.
+ * Player tab: what is playing, the queue of the list it came from, and the
+ * transport.
  *
- * This is the old Now Playing sheet promoted to a first-class page — artwork,
- * seek, transport, speed and queue all live here. The logic mirrors
- * [NowPlayingSheet] deliberately: the sheet stays for callers that still want
- * an overlay, while this fragment owns the tab.
+ * The big cover that used to fill this page is gone. Its place is taken by the
+ * queue of the list that is playing - the songs are visible, can be tapped to
+ * jump, and can be reordered, which is what a player is actually used for
+ * while something is playing.
  */
 @AndroidXOptIn(UnstableApi::class)
 class PlayerFragment : Fragment(R.layout.fragment_now_playing) {
 
     private var binding: FragmentNowPlayingBinding? = null
+
+    /** The queue of the list that is playing. */
+    private var queueAdapter: QueueAdapter? = null
 
     private val player: PlayerConnection
         get() = (requireActivity() as MainActivity).player
@@ -41,25 +49,20 @@ class PlayerFragment : Fragment(R.layout.fragment_now_playing) {
         super.onViewCreated(view, savedInstanceState)
         val binding = FragmentNowPlayingBinding.bind(view).also { this.binding = it }
 
-        // The collapse affordance only makes sense in the sheet.
-        binding.btnCollapse.visibility = View.GONE
-
         binding.bigPlayPause.setOnClickListener { player.playPause() }
         binding.bigNext.setOnClickListener { player.next() }
         binding.bigPrevious.setOnClickListener { player.previous() }
         binding.bigShuffle.setOnClickListener { player.setShuffle(!player.shuffle.value) }
         binding.bigRepeat.setOnClickListener { player.cycleRepeat() }
         binding.btnSpeed.setOnClickListener { SpeedPicker.show(requireContext()) }
-        binding.btnQueueSheet.setOnClickListener {
-            QueueSheet.newInstance().show(parentFragmentManager, QueueSheet.TAG)
-        }
-        // Tapping the artwork opens the cover sheet for whatever is playing: that
+        // Tapping the cover opens the cover sheet for whatever is playing: that
         // is where a user looks when they want to change the picture.
         binding.bigArt.setOnClickListener {
             val path = player.currentTrack.value?.path ?: return@setOnClickListener
             CoverSheet.newInstance(path).show(parentFragmentManager, CoverSheet.TAG)
         }
 
+        setUpQueue(binding)
         binding.bigSeek.setOnSeekBarChangeListener(
             object : android.widget.SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: android.widget.SeekBar, value: Int, fromUser: Boolean) {
@@ -78,6 +81,52 @@ class PlayerFragment : Fragment(R.layout.fragment_now_playing) {
             },
         )
         observe(binding)
+        observeQueue(binding)
+    }
+
+    /** The queue list under the transport header. */
+    private fun setUpQueue(binding: FragmentNowPlayingBinding) {
+        val adapter = QueueAdapter(
+            onClick = { position -> player.jumpToQueuePosition(position) },
+            onRemove = { position -> player.removeFromQueue(position) },
+        )
+        queueAdapter = adapter
+        binding.playerQueueList.layoutManager = LinearLayoutManager(requireContext())
+        binding.playerQueueList.adapter = adapter
+        attachDragToReorder(binding.playerQueueList, adapter)
+    }
+
+    /**
+     * Enables drag-to-reorder on the queue.
+     *
+     * The drag starts from the row's handle, so scrolling the list keeps
+     * working the way the user expects.
+     */
+    private fun attachDragToReorder(list: RecyclerView, adapter: QueueAdapter) {
+        val callback = object : ItemTouchHelper.SimpleCallback(
+            ItemTouchHelper.UP or ItemTouchHelper.DOWN,
+            0,
+        ) {
+            override fun onMove(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder,
+            ): Boolean {
+                val from = viewHolder.bindingAdapterPosition
+                val to = target.bindingAdapterPosition
+                if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) return false
+                adapter.moveLocally(from, to)
+                player.moveInQueue(from, to)
+                return true
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
+
+            override fun isLongPressDragEnabled(): Boolean = false
+        }
+        val helper = ItemTouchHelper(callback)
+        helper.attachToRecyclerView(list)
+        adapter.onStartDrag = { holder -> helper.startDrag(holder) }
     }
 
     private fun observe(binding: FragmentNowPlayingBinding) {
@@ -107,14 +156,18 @@ class PlayerFragment : Fragment(R.layout.fragment_now_playing) {
                         }
                 }
                 launch {
-                    player.shuffle.collect { binding.bigShuffle.setColorFilter(accentOrMuted(it)) }
+                    player.shuffle.collect { active ->
+                        binding.bigShuffle.setColorFilter(accentOrMuted(binding, active))
+                    }
                 }
                 launch {
                     player.repeat.collect { mode ->
-                        binding.bigRepeat.setImageResource(
-                            if (mode == RepeatMode.ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
-                        )
-                        binding.bigRepeat.setColorFilter(accentOrMuted(mode != RepeatMode.OFF))
+                        binding.bigRepeat.apply {
+                            setImageResource(
+                                if (mode == RepeatMode.ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
+                            )
+                            setColorFilter(accentOrMuted(binding, mode != RepeatMode.OFF))
+                        }
                     }
                 }
                 launch {
@@ -125,16 +178,45 @@ class PlayerFragment : Fragment(R.layout.fragment_now_playing) {
         }
     }
 
-    private fun accentOrMuted(active: Boolean): Int = MaterialColors.getColor(
-        requireView(),
-        if (active) {
-            com.google.android.material.R.attr.colorPrimary
-        } else {
-            com.google.android.material.R.attr.colorOnSurfaceVariant
-        },
-    )
+    /** The queue of the list that is playing, and the name of that list. */
+    private fun observeQueue(binding: FragmentNowPlayingBinding) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    player.queue.collect { queue ->
+                        val items = queue.orderedTracks
+                        queueAdapter?.submit(items, queue.cursor)
+                        binding.playerQueueEmpty.isVisible = items.isEmpty()
+                        binding.queueCount.text = resources.getQuantityString(
+                            R.plurals.playlist_track_count,
+                            items.size,
+                            items.size,
+                        )
+                    }
+                }
+                launch {
+                    player.queueTitle.collect { title ->
+                        binding.queueSource.text = title ?: getString(R.string.queue_title)
+                    }
+                }
+            }
+        }
+    }
+
+    /** The accent colour, or the muted one when the control is off. */
+    private fun accentOrMuted(binding: FragmentNowPlayingBinding, active: Boolean): Int =
+        MaterialColors.getColor(
+            binding.root,
+            if (active) {
+                com.google.android.material.R.attr.colorPrimary
+            } else {
+                com.google.android.material.R.attr.colorOnSurfaceVariant
+            },
+        )
 
     override fun onDestroyView() {
+        binding?.playerQueueList?.adapter = null
+        queueAdapter = null
         binding = null
         super.onDestroyView()
     }
