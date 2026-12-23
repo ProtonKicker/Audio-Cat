@@ -25,7 +25,7 @@ Audio Cat is a fully offline Android audio player whose purpose is to play the *
 </div>
 
 *Screenshots taken on a Redmi Turbo 4 Pro (Android 17 / HyperOS), dark theme, release build
-version 1.2.0rev1, with a real 293-track library.*
+version 1.2.0rev2, with a real 293-track library.*
 
 *Privacy: the system status bar is cropped, and the track titles and the cover artwork that
 came from the test phone's own media are mosaicked. Nothing personal is shown.*
@@ -33,24 +33,25 @@ came from the test phone's own media are mosaicked. Nothing personal is shown.*
 ## Installing
 
 Grab the signed release APK from the
-[GitHub release](https://github.com/ProtonKicker/Audio-Cat/releases/tag/v1.2.0rev1) and
+[GitHub release](https://github.com/ProtonKicker/Audio-Cat/releases/tag/v1.2.0rev2) and
 install it:
 
 ```bash
-adb install -r AudioCat_v1.2.0rev1.apk
+adb install -r AudioCat_v1.2.0rev2.apk
 ```
 
-The earlier [v1.2.0](https://github.com/ProtonKicker/Audio-Cat/releases/tag/v1.2.0) stays
-available; **1.2.0rev1 is the one to install**, because it fixes a start-of-track
-burst that survived a restart of the app.
+The earlier releases stay available; **1.2.0rev2 is the one to install**, because
+it removes the last start-of-track burst: the one that came from the platform
+equaliser the app used to attach, and that survived a restart of the app.
 
 Or copy the APK to the phone and open it (allow "install unknown apps" for your file manager
 if prompted).
 
 The 1.2.0 asset was refreshed in place with the quiet-start fix and the split
-Listed/Unlisted filter, and 1.2.0rev1 adds the cold-start fix on top of it. Both
-are in-place upgrades over an earlier build: the version code goes up and the
-signature is the same.
+Listed/Unlisted filter, 1.2.0rev1 added the cold-start fix, and 1.2.0rev2 takes
+the audio effect chain out of the playback path. All of them are in-place
+upgrades over an earlier build: the version code goes up and the signature is
+the same.
 
 The app asks for media access the first time you launch it — it needs
 `READ_MEDIA_AUDIO` / `READ_MEDIA_VIDEO` to index your library. It declares **no
@@ -70,6 +71,7 @@ The app is a single-activity shell ([MainActivity.kt](app/src/main/java/com/audi
 - **Motion that means something.** Nothing moves unless the user moved it: lists are diffed instead of redrawn, rows are repainted instead of cross-faded, the settings page is not torn down when a value changes, and a list fades in and out rather than sliding.
 - **A selection you can see.** A long press starts the selection, the rows carry the tick and the bar counts them; unlisting or relisting a batch ends the selection with the rows that leave the list.
 - **The hidden songs are reachable.** "All music" holds every track. "Listed" and "Unlisted" are **one control split in two**, so it is plain at a glance that exactly one of them is on: "Listed" is the default view, "Unlisted" shows the songs the user hid, and there is no third "All" to get in the way - "Listed" already is the whole visible library.
+- **No audio effects.** The equaliser, the bass boost and the reverb are gone, and with them the platform effect chain they needed: it rendered the audio differently and dragged the phone's own equaliser curve into the app, which is what the last start-of-track burst turned out to be.
 - **Nothing opens at full volume.** Every track ramps up from silence, the gain sits at zero while the phone is muted, and it comes back gently when the user unmutes. A file that starts on a bang - a video's first frame, most of all - no longer hits the speaker at full blast. The gain is also zero whenever nothing is playing, so the samples the decoder hands over before the app is told that playback began stay silent - after the app is killed and opened again, too.
 
 ### Playing
@@ -84,19 +86,15 @@ The app is a single-activity shell ([MainActivity.kt](app/src/main/java/com/audi
 - Lyrics: `Track` has a `lyrics` column, populated during scan enrichment from embedded tags, but no screen currently displays them (see [Known limitations](#known-limitations)).
 - Artwork: one `art_path` column names a small JPEG, and three things can fill it - a cover embedded in the file, a picture sitting next to it (`cover.jpg`, or a poster named after a downloaded video, found by [CoverFinder.kt](app/src/main/java/com/audiocat/scanner/CoverFinder.kt) through a directory listing or a media-store query), or the first frame of a video. Extraction runs during scan enrichment in [ArtworkStore.kt](app/src/main/java/com/audiocat/scanner/ArtworkStore.kt). A fourth kind is given, not found: a cover the user picks from the gallery is copied into `filesDir` (`user-…`), so deleting the original changes nothing, and no scan or cache sweep may overwrite it. Tracks with nothing to show get a designed empty plate (`@drawable/art_default`), never a blank box. Every artwork surface uses one 3dp corner, applied by [RoundArtImageView.kt](app/src/main/java/com/audiocat/ui/common/RoundArtImageView.kt) clipping its own canvas: Material's `ShapeableImageView` masks the drawable, which leaves a placeholder that carries its own colours peeking out of the rounded frame with square corners.
 
-### Effects
+### No audio effects
 
-> **Not reachable in the shipped navigation.** The whole surface below is implemented and unit-tested, but no tab hosts it: the bottom navigation is Player / Lists / Settings, and `EffectsFragment` has no caller. It was removed from the tabs on purpose (the player page owns speed now) and kept in the tree to be re-attached later. R8 therefore strips the UI classes from the release APK, while the effects *engine* still runs at its default (flat) settings against the player's audio session.
->
-> The effects are bound to the player's **own** audio session and only once that session exists. Session 0 is the global output mix, so binding to it would shape every other app's audio on the device as well; the engine refuses it and waits for the real session id.
+Audio Cat attaches **no audio effect** to its playback session. The equaliser, the bass boost and the reverb that once lived here are gone, and the reason is worth keeping in the README.
 
-Live control surface in [EffectsFragment.kt](app/src/main/java/com/audiocat/ui/effects/EffectsFragment.kt); changes are pushed to the running engine immediately, with no apply step.
+- The platform shares **one equaliser state across every app on the phone**. An app that creates an `Equalizer` on its session therefore inherits the device's own curve unless it overwrites every band. On the test phone the inherited curve was `[3.0, 0.0, 0.0, 0.0, 3.0]` dB: +3 dB of bass and +3 dB of treble that the user never asked for in Audio Cat.
+- An effect chain is not a transparent filter. Inserting one puts the audio through the vendor's DSP, and the change arrives as a **swell when the first track after a restart begins** - a burst the user could hear even on a quiet clip, and never heard from another player, because other players insert no chain at all.
+- The effects screen was never reachable from the navigation (the bottom navigation is Player / Lists / Settings), so the engine was running for nothing while it was the one thing that could disturb playback.
 
-- **12-band equaliser UI**: one gain slider per available band, plus reset. Bands come from the platform equaliser, concatenated across up to two instances when the device exposes fewer than 12 (see [Known limitations](#known-limitations)).
-- **Bass boost** (0..1) and **reverb** presets: off, small/medium/large room, medium/large hall, plate.
-- **Speed** (0.25x–2x) and **pitch** (0.5x–2x) sliders, applied through ExoPlayer's `PlaybackParameters`.
-- **Presets**: built-ins (Flat, Bass Boost, Treble Boost, Vocal, Loudness, Late Night) from [EffectsEngine.kt](app/src/main/java/com/audiocat/effects/EffectsEngine.kt), plus user presets saved/loaded as JSON in SharedPreferences ([EffectPresetsStore.kt](app/src/main/java/com/audiocat/ui/effects/EffectPresetsStore.kt)).
-- A master "enable effects" switch that bypasses the equaliser and reverb.
+What is left is the part that never touched an effect chain: **speed** (0.25x–2x) and **pitch** (0.5x–2x), applied through ExoPlayer's `PlaybackParameters` and driven from the player page's speed button ([SpeedPicker.kt](app/src/main/java/com/audiocat/ui/playing/SpeedPicker.kt)).
 
 ### The Lists tab
 
@@ -135,7 +133,7 @@ Video decoding is avoided by construction, not by convention:
 
 The activity is locked to portrait, but the layouts must still survive a square window: the platform ignores the lock above 600dp smallest width (the foldable case) and `configChanges` means such a resize recreates nothing.
 
-[AndroidManifest.xml](app/src/main/AndroidManifest.xml) deliberately declares **no `android.permission.INTERNET`**. Without it the platform cannot open a socket on the app's behalf, so offline operation is enforced by the OS rather than by convention. There are no analytics, ads, accounts, trials or in-app purchases. All state is local: the Room database (`audiocat.db`), SharedPreferences for settings and presets, small JPEG artwork files in the app cache, and the queue snapshot in the app's private files directory. `android:allowBackup="false"` and `fullBackupContent="false"` keep that state off cloud backups.
+[AndroidManifest.xml](app/src/main/AndroidManifest.xml) deliberately declares **no `android.permission.INTERNET`**. Without it the platform cannot open a socket on the app's behalf, so offline operation is enforced by the OS rather than by convention. There are no analytics, ads, accounts, trials or in-app purchases. All state is local: the Room database (`audiocat.db`), SharedPreferences for settings, small JPEG artwork files in the app cache, and the queue snapshot in the app's private files directory. `android:allowBackup="false"` and `fullBackupContent="false"` keep that state off cloud backups.
 
 The manifest declares only what playback needs: `READ_MEDIA_AUDIO` / `READ_MEDIA_VIDEO` / `READ_MEDIA_IMAGES` (Android 13+ per-type grants), legacy `READ_EXTERNAL_STORAGE` (maxSdk 32) and `WRITE_EXTERNAL_STORAGE` (maxSdk 29), `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK` and `MODIFY_AUDIO_SETTINGS`. Images are included because cover art usually sits next to the audio rather than inside it, and a phone will not let an app list a folder it does not own. Media3 merges in `ACCESS_NETWORK_STATE`, which only reads connectivity state; it grants no socket, and `INTERNET` remains absent.
 
@@ -173,17 +171,15 @@ app/src/main/java/com/audiocat/
 ├── data/               SettingsStore + AppSettings; data/db holds Room entities and DAOs
 ├── scanner/            MediaStore query, ScanPlanner, ScanCoordinator, metadata, artwork cache
 ├── playback/           PlaybackService (MediaSessionService), queue model, controller bridge
-├── effects/            EffectsEngine: platform equaliser, bass boost, reverb
 ├── files/              RenamePlanner (pure), FileOperations (disk + MediaStore), file manager
 ├── ui/common/          ArtworkLoader, Formatters, ThemeController, Motion, row diffing
 ├── ui/playing/         Player screen, queue and playlist adapters, cover sheet, picker
-├── ui/effects/         Effects screen, band and preset adapters, preset storage
 ├── ui/files/           Library rows, batch-rename dialog, RenameRunner
 ├── ui/songs/           Lists screen, the songs of one list, filter controls, selection bar
 └── ui/settings/        Settings screen and scan-folder adapter
 ```
 
-The playback service is the single owner of the queue and of every audio effect. The UI reaches transport controls and session state through a `MediaController` wrapped by [PlayerConnection.kt](app/src/main/java/com/audiocat/playback/PlayerConnection.kt); the parts the session protocol does not model — the equaliser and drag-to-reorder queue — go through the service's local binder ([PlaybackService.kt](app/src/main/java/com/audiocat/playback/PlaybackService.kt), `ACTION_LOCAL_BIND`). `ScanCoordinator` is the single owner of scanning, guarded by a mutex so auto-scan and manual scan cannot run concurrently.
+The playback service is the single owner of the queue. The UI reaches transport controls and session state through a `MediaController` wrapped by [PlayerConnection.kt](app/src/main/java/com/audiocat/playback/PlayerConnection.kt); the parts the session protocol does not model - drag-to-reorder queue and the speed picker - go through the service's local binder ([PlaybackService.kt](app/src/main/java/com/audiocat/playback/PlaybackService.kt), `ACTION_LOCAL_BIND`). `ScanCoordinator` is the single owner of scanning, guarded by a mutex so auto-scan and manual scan cannot run concurrently.
 
 ## Testing and verification
 
@@ -194,7 +190,6 @@ The test sources live in [app/src/test](app/src/test):
 - [RenamePlannerTest.kt](app/src/test/java/com/audiocat/files/RenamePlannerTest.kt) — pure JVM tests for filename sanitising, prefix/suffix, find/replace (case and first-only), sequential numbering, tag-based names, collision resolution, swapped names, and plan validation.
 - [LibraryDatabaseTest.kt](app/src/test/java/com/audiocat/data/db/LibraryDatabaseTest.kt) — Robolectric tests against a real in-memory Room/SQLite database: upsert by path, unlisted filtering, search, playlist ordering/append/compaction/reorder, foreign-key cascades, track re-keying with membership preservation, scan folders, sort resolution, and the enrichment backlog (pending queue, non-clearing `applyEnrichment`, full-rescan re-queue).
 - [PlaybackStateStoreTest.kt](app/src/test/java/com/audiocat/playback/PlaybackStateStoreTest.kt) — queue snapshot JSON round-trip, corrupt-file degradation, and clearing.
-- [EffectPresetsStoreTest.kt](app/src/test/java/com/audiocat/ui/effects/EffectPresetsStoreTest.kt) — custom preset persistence: round-trip, replace-by-name, built-in deletion refusal, ordering.
 
 137 tests in total. Run them with `./gradlew :app:testDebugUnitTest`, or run the whole gate with `./scripts/verify.sh` (compile, tests, lint, APKs + size budget, offline-manifest assertion, detekt). The test task redirects Robolectric's `user.home` and Maven repo into `~/.audiocat-testhome` (see [app/build.gradle.kts](app/build.gradle.kts)): Robolectric URL-encodes spaces in the repo path and then cannot read its own cached `android-all` jar, so that directory must never be placed under a path containing spaces.
 
@@ -214,19 +209,19 @@ The test sources live in [app/src/test](app/src/test):
 - **The start-of-track burst fixed and measured on the shipped APK (Redmi Turbo 4 Pro, Android 17 / HyperOS):** 1.2.0 gave the decoder full gain the instant a track became ready - `crossfadeMs` defaults to 0, so the fade-in was skipped and `player.volume` was set to 1f - and the pause path put the gain back to full for the next resume, which a resume never re-faded because it produces no new `STATE_READY`. The play button goes through the `MediaController`, so the service's own play path was bypassed entirely on a resume. Measured through `dumpsys media.audio_flinger`: the published 1.2.0 jumps from silent straight to the full `-54 dB` track gain the moment a track starts, while the fixed build ramps `-inf → -65 → -57 → -54 dB` over ~400 ms. With the media stream muted the fixed build holds the gain at `-inf` and the port muted, and the sound returns gently (`-inf → -74 → -56 → -54 dB`) once the user unmutes. The player is also created with a gain of zero now, so the samples that leave the decoder before the app is told playback began are silent.
 - **1.2.0rev1: the burst fixed after a restart too (Redmi Turbo 4 Pro, Android 17 / HyperOS):** the cold start was the case the first fix missed. `applySettings()` runs in `onCreate()` and asks for the full gain, and `setLevel()` obeyed - so a service that had just been created (the app killed and opened again) left the player at full volume while nothing was playing. The decoder hands its first samples over before the app is told that playback began, and those samples went to the speaker at full strength. The rule now lives in one place: `setLevel()` holds the gain at zero while nothing is playing, whatever the caller asks for. The proof is in the audio track itself: through `dumpsys media.audio_flinger`, the 1.2.0 build creates its audio track at the full `0 dB` track volume - one sample, about 60 ms, before the app drops it to silence - while 1.2.0rev1 creates the track at `-inf` and keeps it there until the ramp. The app's own timeline says the same thing: 1.2.0 logs `setLevel asked=1.0 playing=false → vol=1.0` in `onCreate()`, 1.2.0rev1 logs the very same call and keeps `vol=0.0`. The gain is therefore zero from the moment the service is created, so the samples the decoder hands over before the app is told that playback began stay silent in every path: a cold start, a warm start, a resume and a seek.
 - **The burst was never video-specific (Redmi Turbo 4 Pro):** the user's own guess was that only video files trigger it. The mechanism turned out to be the gain, not the format: the same full-gain window existed for every file, and a video's opening is simply louder, so the same defect is much easier to hear there. The clip used for the test peaks at `-5.6 dBFS` in its first second (already `-12.6 dBFS` in its first 200 ms), against `-5.7 dBFS` for the first 300 ms of an mp3 - the same kind of opening. With the fix, a cold start of that video ramps the track gain `-inf → -40 → -36 → -32 → -30 dB` over ~400 ms, and an mp3 ramps `-inf → -37 → -31 → -28 → -25 → -23 dB`; the absolute numbers differ only because the phone's own volume was at a different level during the two runs, the ramp is the same either way.
-- **Still unverified on-device:** the Android 11+ scoped-storage rename consent dialog (both test phones run Android 10 or older, where that prompt does not exist), Bluetooth headset buttons, and effect behaviour on other vendors' decoder stacks.
+- **The burst was the equaliser after all (Redmi Turbo 4 Pro, Android 17 / HyperOS):** the last burst that survived 1.2.0rev1 had nothing to do with the gain. Audio Cat created a platform `Equalizer` on its audio session, and Android shares one equaliser state across every app on the phone, so the engine inherited the device's own curve - measured on the test phone as `[3.0, 0.0, 0.0, 0.0, 3.0]` dB, a +3 dB bass and treble boost nobody asked for. Inserting the chain also puts the audio through the vendor's DSP, and that arrived as a swell when the first track after a restart began: audible on a quiet clip, and never heard from another player, because other players insert no chain at all. The whole effects subsystem - the engine, the screen, the adapters, the preset storage and its two settings - has been removed, so the app's audio path is raw again. Confirmed on the phone: no `EqualizerBundle` in `dumpsys media.audio_policy` while a clip plays, and the burst is gone when the app is quit and restarted.
+- **Still unverified on-device:** the Android 11+ scoped-storage rename consent dialog (both test phones run Android 10 or older, where that prompt does not exist), and Bluetooth headset buttons.
 - [robolectric.properties](app/src/test/resources/robolectric.properties) pins `sdk=35` because Robolectric does not yet support API 36.
 
 ## Known limitations
 
-- **Equaliser band count and Q.** Android's platform `Equalizer` exposes a device-dependent, fixed number of bands (commonly five). When that count is below `TARGET_BANDS` (12), [EffectsEngine.kt](app/src/main/java/com/audiocat/effects/EffectsEngine.kt) probes a second `Equalizer` on the same audio session and keeps it only if it contributes genuinely new centre frequencies; on devices where a second instance repeats the same bands (verified on the Honor 9X test phone, which exposes five bands) the UI honestly shows the native count. Platform bands are fixed-Q peaking filters, so the per-band "Q" is the nominal constant `1.41`, not a user-adjustable value; gains are clamped to −15..+15 dB. `getCenterFreq`/`getBandFreqRange` report millihertz and are converted to hertz for display.
 - **Crossfade is a volume fade, not a true crossfade.** ExoPlayer cannot overlap two decoders, so the code cannot cross-fade two tracks. The service ramps the gain in over 10 steps on every start - 400 ms with crossfade off, half the crossfade length with it on - and ramps out before a manual pause (`pauseWithFade`). There is no overlap between consecutive tracks. The ramp is tied to the *playback* rather than to the crossfade setting: it exists because a decoder hands over its first samples before the app is told that playback began, and a file that opens loud used to reach the speaker at full gain.
-- **Pitch and speed** are ExoPlayer `PlaybackParameters`, enabled with `setEnableAudioTrackPlaybackParams(true)` and `setEnableAudioOutputPlaybackParameters(true)`. Saved `EffectPreset`s carry speed/pitch fields, but `applyPreset` applies only band gains, bass and reverb.
+- **Pitch and speed** are ExoPlayer `PlaybackParameters`, enabled with `setEnableAudioTrackPlaybackParams(true)` and `setEnableAudioOutputPlaybackParameters(true)`. They are driven from the player page's speed button and stored in the settings.
 - **Data identity is the file path.** `Track` is keyed by `path` ([Track.kt](app/src/main/java/com/audiocat/data/db/Track.kt)). A rename re-keys the row inside one transaction: [FileOperations.kt](app/src/main/java/com/audiocat/files/FileOperations.kt) captures playlist memberships, deletes the old row (which cascades into `playlist_tracks`), inserts the row under the new path, and restores the memberships. Batch renames are applied in two phases (every file to a unique temporary name, then to its final name) to avoid ordering hazards, and are validated against the real directory listing first.
 - **Scoped storage consent.** A rename of public media can be refused by the platform. On Android 11+ the operation throws `WriteConsentRequired` with a `MediaStore.createWriteRequest` `IntentSender`, and `RenameRunner` in [BatchRenameDialog.kt](app/src/main/java/com/audiocat/ui/files/BatchRenameDialog.kt) launches the one-time prompt and retries the plan on approval. On Android 10 there is no such prompt - the write-request API arrived with Android 11 - so renaming or deleting media that another app owns is refused outright, and the app says so rather than pretending it worked. Files the app owns itself are renamed normally on every version.
 - **Scan enrichment is a budgeted backlog.** `LibraryScanner.scan()` indexes rows from MediaStore columns first, then drains an enrichment backlog capped at 300 files per run (`ScanResult.enriched`); "Full refresh" ignores the cap and re-reads every file, which is the only way a user gets a definitive answer. Each file gets `ArtworkStore.ensure` (embedded cover, a picture next to it, or a first video frame as a lazy fallback), `TrackMetadataReader` audio-stream fields and embedded lyrics, written through `TrackDao.applyEnrichment`, which never clears already-stored values and never overwrites a cover the user chose. The `enrichment_attempted` column makes it idempotent: files that genuinely have no cover art are not re-read on every scan, while rows whose cached thumbnail vanished with the cache are queued again. Note that lyrics are read into the `lyrics` column but no screen displays them yet.
 - **Two stored settings have no consumer.** `watchFolders` and `dynamicColour` are persisted in [SettingsStore.kt](app/src/main/java/com/audiocat/data/SettingsStore.kt) and read by nothing; `dynamicColour` is also not exposed in the Settings UI. The others in that file do have live consumers: `newFileBehaviour` drives `NewFilePolicy` at index time, `resumeOnHeadphones` gates the reconnect-and-play path in [PlaybackService.kt](app/src/main/java/com/audiocat/playback/PlaybackService.kt), and `pauseOnHeadphonesDisconnect` gates the app's own `BECOMING_NOISY` receiver - though the player's `setHandleAudioBecomingNoisy(true)` also pauses on unplug independently of that toggle, so switching it off does not keep audio playing through a pull. The auto-scan interval (default 15 minutes) is consumed but has no UI. Playback state is restored paused, by design, to avoid surprising the user and to respect background-start limits.
-- **Schema resets.** The Room database is at version 3 and uses `fallbackToDestructiveMigration(dropAllTables = true)`: when the schema version changes in a later release, the local database is dropped and rebuilt, which loses the play counts, the playlists and the custom presets. The library itself is re-indexed from MediaStore, so no file is lost.
+- **Schema resets.** The Room database is at version 3 and uses `fallbackToDestructiveMigration(dropAllTables = true)`: when the schema version changes in a later release, the local database is dropped and rebuilt, which loses the play counts and the playlists. The library itself is re-indexed from MediaStore, so no file is lost.
 
 ## Roadmap
 

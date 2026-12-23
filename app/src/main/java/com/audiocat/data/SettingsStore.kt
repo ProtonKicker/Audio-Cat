@@ -51,11 +51,6 @@ data class AppSettings(
     val playbackSpeed: Float = 1.0f,
     val playbackPitch: Float = 1.0f,
 
-    // --- Audio effects ----------------------------------------------------
-    val effectsEnabled: Boolean = true,
-    /** Name of the preset applied when playback starts; null means "flat". */
-    val activePreset: String? = null,
-
     // --- Appearance -------------------------------------------------------
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
 
@@ -137,8 +132,6 @@ class SettingsStore(context: Context) {
                 prefs.getBoolean(KEY_PAUSE_DISCONNECT, defaults.pauseOnHeadphonesDisconnect),
             playbackSpeed = prefs.getFloat(KEY_SPEED, defaults.playbackSpeed).coerceIn(0.25f, 2f),
             playbackPitch = prefs.getFloat(KEY_PITCH, defaults.playbackPitch).coerceIn(0.5f, 2f),
-            effectsEnabled = prefs.getBoolean(KEY_EFFECTS, defaults.effectsEnabled),
-            activePreset = prefs.getString(KEY_ACTIVE_PRESET, defaults.activePreset),
             themeMode = prefs.enum(KEY_THEME, defaults.themeMode),
             lastScanAt = prefs.getLong(KEY_LAST_SCAN, defaults.lastScanAt),
         )
@@ -159,8 +152,9 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_PAUSE_DISCONNECT, settings.pauseOnHeadphonesDisconnect)
             .putFloat(KEY_SPEED, settings.playbackSpeed)
             .putFloat(KEY_PITCH, settings.playbackPitch)
-            .putBoolean(KEY_EFFECTS, settings.effectsEnabled)
-            .putString(KEY_ACTIVE_PRESET, settings.activePreset)
+            // The effect settings are gone; drop what an older build left.
+            .remove(KEY_LEGACY_EFFECTS)
+            .remove(KEY_LEGACY_ACTIVE_PRESET)
             .putString(KEY_THEME, settings.themeMode.name)
             .putLong(KEY_LAST_SCAN, settings.lastScanAt)
             // apply() keeps writes off the critical path; the in-memory
@@ -190,8 +184,9 @@ class SettingsStore(context: Context) {
         private const val KEY_PAUSE_DISCONNECT = "pause_disconnect"
         private const val KEY_SPEED = "playback_speed"
         private const val KEY_PITCH = "playback_pitch"
-        private const val KEY_EFFECTS = "effects_enabled"
-        private const val KEY_ACTIVE_PRESET = "active_preset"
+        /** The equaliser settings an older build stored; dropped on save. */
+        private const val KEY_LEGACY_EFFECTS = "effects_enabled"
+        private const val KEY_LEGACY_ACTIVE_PRESET = "active_preset"
         private const val KEY_THEME = "theme_mode"
         private const val KEY_LAST_SCAN = "last_scan_at"
 

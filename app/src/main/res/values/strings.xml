@@ -4,7 +4,6 @@
 
     <!-- Bottom navigation -->
     <string name="tab_player">Player</string>
-    <string name="tab_effects">Effects</string>
     <string name="tab_songs">Lists</string>
     <string name="tab_settings">Settings</string>
 
@@ -47,19 +46,6 @@
     <string name="queue_remove">Remove from queue</string>
 
     <!-- Effects -->
-    <string name="effects_equalizer">Equaliser</string>
-    <string name="effects_bass">Bass boost</string>
-    <string name="effects_reverb">Reverb</string>
-    <string name="effects_speed">Playback speed</string>
-    <string name="effects_pitch">Pitch</string>
-    <string name="effects_presets">Presets</string>
-    <string name="effects_save_preset">Save current as preset</string>
-    <string name="effects_preset_name">Preset name</string>
-    <string name="effects_preset_saved">Preset saved</string>
-    <string name="effects_delete_preset">Delete preset</string>
-    <string name="effects_unavailable">This device does not expose any audio effects for the current output.</string>
-    <string name="effects_flat">Flat</string>
-    <string name="effects_enabled">Enable effects</string>
 
     <!-- Songs tab -->
     <string name="songs_title">Lists</string>

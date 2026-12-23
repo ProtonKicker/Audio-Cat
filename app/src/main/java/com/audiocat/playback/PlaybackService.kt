@@ -33,7 +33,6 @@ import com.audiocat.data.RepeatMode
 import com.audiocat.data.SettingsStore
 import com.audiocat.data.db.AudioCatDatabase
 import com.audiocat.data.db.Track
-import com.audiocat.effects.EffectsEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -52,8 +51,8 @@ import java.io.File
  * A video container therefore costs exactly the same as an audio file - the
  * video track is parsed for track metadata and then never decoded.
  *
- * The service owns the queue, the audio effects, and the media session that
- * backs the lockscreen, notification, Bluetooth and headset controls.
+ * The service owns the queue and the media session that backs the
+ * lockscreen, notification, Bluetooth and headset controls.
  */
 @UnstableApi
 class PlaybackService : MediaSessionService() {
@@ -86,9 +85,6 @@ class PlaybackService : MediaSessionService() {
      */
     @Volatile
     internal var restoringSnapshot = false
-
-    /** Audio effects bound to the player's output session. */
-    val effects = EffectsEngine()
 
     /**
      * The name of the list the queue was started from.
@@ -222,7 +218,6 @@ class PlaybackService : MediaSessionService() {
         session = null
         player?.release()
         player = null
-        effects.release()
         scope.cancel()
         instance = null
         super.onDestroy()
@@ -278,8 +273,6 @@ class PlaybackService : MediaSessionService() {
         // actually playing, so no track can open at full volume.
         exoPlayer.volume = 0f
         exoPlayer.addListener(PlayerListener())
-        // Effects live on the raw audio session id.
-        effects.attach(exoPlayer.audioSessionId)
         return exoPlayer
     }
 
@@ -474,7 +467,6 @@ class PlaybackService : MediaSessionService() {
     fun applySettings(settings: AppSettings) {
         setRepeat(settings.repeatMode)
         setSpeedAndPitch(settings.playbackSpeed, settings.playbackPitch)
-        effects.setEnabled(settings.effectsEnabled)
         if (settings.crossfadeMs <= 0) {
             // Clear any half-finished fade so the gain is never stuck low.
             setLevel(1f)
@@ -812,11 +804,12 @@ class PlaybackService : MediaSessionService() {
     private inner class PlayerListener : Player.Listener {
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
-            effects.attach(audioSessionId)
-            if (audioSessionId != 0) {
-                val preset = settings.current.activePreset
-                if (preset != null) applyPresetByName(preset)
-            }
+            // Audio Cat deliberately attaches no audio effect to the player's
+            // session. A platform effect chain changes how the audio is
+            // rendered, and the phone shares one equaliser state across every
+            // app, so the chain used to bring the device's own curve along -
+            // a bass and treble boost the user never asked for here - and it
+            // arrived as a swell when the first track after a restart began.
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -951,12 +944,6 @@ class PlaybackService : MediaSessionService() {
         } else {
             applyCursor(next)
         }
-    }
-
-    private fun applyPresetByName(name: String) {
-        val preset = com.audiocat.effects.EffectsEngine.builtInPresets()
-            .firstOrNull { it.name == name } ?: return
-        effects.applyPreset(preset)
     }
 
     private inner class SessionCallback : MediaSession.Callback {
