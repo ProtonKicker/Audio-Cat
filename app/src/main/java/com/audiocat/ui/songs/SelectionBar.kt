@@ -69,7 +69,7 @@ class SelectionBar(private val binding: FragmentSongDetailBinding) {
         }
         if (!selected.remove(path)) selected.add(path)
         if (selected.isEmpty()) {
-            hide()
+            leave()
         } else {
             show(selected.size)
         }
@@ -79,7 +79,7 @@ class SelectionBar(private val binding: FragmentSongDetailBinding) {
     /** Leaves the selection mode. */
     fun clear() {
         selected.clear()
-        hide()
+        leave()
         onChanged?.invoke()
     }
 
@@ -113,8 +113,21 @@ class SelectionBar(private val binding: FragmentSongDetailBinding) {
             .start()
     }
 
+    /**
+     * Ends the selection.
+     *
+     * The mode belongs to the selection: when the last row is unticked, the
+     * rows go back to being plain rows and the bar goes away with them.
+     * Leaving the mode on with nothing selected left the list showing tick
+     * boxes that nothing could act on.
+     */
+    private fun leave() {
+        active = false
+        hide()
+    }
+
     /** Takes the bar back down. */
-    fun hide() {
+    private fun hide() {
         val bar = binding.selectionBar
         if (!bar.isVisible) return
         val token = ++moveToken

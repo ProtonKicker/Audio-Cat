@@ -35,7 +35,11 @@ class FilesAdapter(
     fun render(selectionMode: Boolean, selectedPaths: Set<String>) {
         if (this.selectionMode == selectionMode && this.selectedPaths == selectedPaths) return
         this.selectionMode = selectionMode
-        this.selectedPaths = selectedPaths
+        // A copy, not the set itself. The caller hands over the live
+        // selection, and comparing the live set with itself always says
+        // "nothing changed" - so every row after the first one was left
+        // unticked, and the list looked like the selection had not happened.
+        this.selectedPaths = selectedPaths.toSet()
         notifyItemRangeChanged(0, itemCount, PAYLOAD_SELECTION)
     }
 

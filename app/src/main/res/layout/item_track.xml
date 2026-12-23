@@ -35,13 +35,19 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
+        <!--
+          The text is not selectable: a long press on a row belongs to the
+          app, and the system must not answer it with a text bubble.
+        -->
         <TextView
             android:id="@+id/rowTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:longClickable="false"
             android:maxLines="1"
-            android:textAppearance="?attr/textAppearanceBodyLarge" />
+            android:textAppearance="?attr/textAppearanceBodyLarge"
+            android:textIsSelectable="false" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -54,17 +60,21 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
+                android:longClickable="false"
                 android:maxLines="1"
                 android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textColor="?android:attr/textColorSecondary" />
+                android:textColor="?android:attr/textColorSecondary"
+                android:textIsSelectable="false" />
 
             <TextView
                 android:id="@+id/rowDuration"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
+                android:longClickable="false"
                 android:textAppearance="?attr/textAppearanceLabelSmall"
-                android:textColor="?android:attr/textColorSecondary" />
+                android:textColor="?android:attr/textColorSecondary"
+                android:textIsSelectable="false" />
         </LinearLayout>
     </LinearLayout>
 

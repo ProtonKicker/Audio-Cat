@@ -19,13 +19,32 @@ class FilterChips(private val group: ChipGroup) {
     private var audio: Chip? = null
     private var video: Chip? = null
 
-    /** Builds the chips; [onChanged] fires whenever the filter changes. */
-    fun build(onChanged: () -> Unit) {
-        all = add(SongFilter.ALL, onChanged).also { it.isChecked = true }
+    /**
+     * Builds the chips and starts on [initial].
+     *
+     * The starting filter is set with the events off, so the list is never
+     * drawn with the wrong filter on the way there. [onChanged] fires once
+     * when the chips are ready, and again whenever the filter changes.
+     */
+    fun build(initial: SongFilter, onChanged: () -> Unit) {
+        all = add(SongFilter.ALL, onChanged)
         listed = add(SongFilter.LISTED, onChanged)
         unlisted = add(SongFilter.UNLISTED, onChanged)
         audio = add(SongFilter.AUDIO, onChanged)
         video = add(SongFilter.VIDEO, onChanged)
+        suppressEvents = true
+        try {
+            when (initial) {
+                SongFilter.ALL -> all?.isChecked = true
+                SongFilter.LISTED -> listed?.isChecked = true
+                SongFilter.UNLISTED -> unlisted?.isChecked = true
+                SongFilter.AUDIO -> audio?.isChecked = true
+                SongFilter.VIDEO -> video?.isChecked = true
+            }
+        } finally {
+            suppressEvents = false
+        }
+        onChanged()
     }
 
     /** The filters that are currently on. */

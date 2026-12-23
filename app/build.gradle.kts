@@ -40,8 +40,8 @@ android {
         applicationId = "com.audiocat"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.2.0-alpha"
+        versionCode = 12
+        versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

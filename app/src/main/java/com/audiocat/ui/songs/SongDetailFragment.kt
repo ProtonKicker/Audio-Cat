@@ -101,7 +101,10 @@ class SongDetailFragment : Fragment(R.layout.fragment_song_detail) {
         val chips = FilterChips(binding.filterChips)
         filterChips = chips
         binding.filterScroll.isVisible = target is SongTarget.AllMusic
-        chips.build { render(currentTracks, sort) }
+        // The library starts on the songs the user can see. The tracks they
+        // unlisted are in the list too, but behind the "Unlisted" chip.
+        val initial = if (target is SongTarget.AllMusic) SongFilter.LISTED else SongFilter.ALL
+        chips.build(initial) { render(currentTracks, sort) }
     }
 
     /** The song list, the selection bar and the per-song actions. */
@@ -122,8 +125,20 @@ class SongDetailFragment : Fragment(R.layout.fragment_song_detail) {
         selectionBar = bar
         bar.onChanged = { listAdapter.render(bar.active, bar.paths()) }
         bar.bind(
-            onRelist = { FileTasks.setUnlisted(this, bar.paths().toList(), unlisted = false) },
-            onUnlist = { FileTasks.setUnlisted(this, bar.paths().toList(), unlisted = true) },
+            onRelist = {
+                val paths = bar.paths().toList()
+                FileTasks.setUnlisted(this, paths, unlisted = false)
+                // The tracks leave the list they were picked from, so the
+                // selection ends with them.
+                bar.clear()
+            },
+            onUnlist = {
+                val paths = bar.paths().toList()
+                FileTasks.setUnlisted(this, paths, unlisted = true)
+                // The tracks leave the visible list, so the selection ends
+                // with them instead of counting rows that are no longer there.
+                bar.clear()
+            },
             onAddToPlaylist = {
                 PlaylistPickerDialog.newInstance(bar.paths().toList())
                     .show(requireActivity().supportFragmentManager, PlaylistPickerDialog.TAG)
@@ -153,7 +168,10 @@ class SongDetailFragment : Fragment(R.layout.fragment_song_detail) {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 val current = target
                 val flow = when (current) {
-                    SongTarget.AllMusic -> app.database.trackDao().observeVisible()
+                    // Every track, not just the visible ones: the "Unlisted"
+                    // chip needs the hidden tracks to be in the list, or a
+                    // song the user unlisted could never be found again.
+                    SongTarget.AllMusic -> app.database.trackDao().observeAll()
                     SongTarget.MostPlayed -> app.database.trackDao().observeMostPlayed()
                     SongTarget.Recent -> app.database.trackDao().observeRecentlyPlayed()
                     is SongTarget.Playlist ->
