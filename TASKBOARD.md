@@ -1,7 +1,7 @@
 # Audio Cat — 任务板与项目状态
 
-> 最后更新：2026-11-01  
-> 当前版本：1.1.8（已发布）  
+> 最后更新：2026-12-23  
+> 当前版本：1.2.0rev2（已发布）  
 > 包名：`com.audiocat`（release） / `com.audiocat.debug`（applicationIdSuffix `.debug`）
 
 ---
@@ -10,10 +10,10 @@
 
 Audio Cat 是一款轻量级、完全离线的 Android 音频播放器，专为从本地视频文件中提取音频而设计。不解码视频流，只解码音频，节省 CPU/GPU/电量。支持 MP3/FLAC/AAC/OGG 等音频格式和 MP4/MKV/AVI/MOV/WebM 等视频容器（仅提取音频）。
 
-- 4 个底部导航 Tab：正在播放 / 播放列表 / 文件 / 设置
+- 3 个底部导航 Tab：正在播放 / 列表 / 设置
 - ExoPlayer (Media3 1.11.1) 音频播放
-- Room 数据库 + SharedPreferences
-- 12 段参数 EQ、混响、低音增强、音高/速度控制
+- Room 数据库 (v6) + SharedPreferences
+- 播放路径不挂任何平台音效链：1.2.0rev2 起 EQ、混响、低音增强整体移除；保留音高/速度控制
 
 ---
 
@@ -21,7 +21,8 @@ Audio Cat 是一款轻量级、完全离线的 Android 音频播放器，专为�
 
 | 设备 | ADB Serial | Android | 状态 | 备注 |
 |---|---|---|---|---|
-| Redmi Turbo 4 Pro | `C7Y6R19828004113` | 新机型（待确认） | ✅ 已连接 | 主要测试机 |
+| Redmi Turbo 4 Pro | `a24aa572` | Android 17 / HyperOS | ✅ 已连接 | 主要测试机；1.2.0rev2 的验证与截图设备 |
+| Honor 9X | `C7Y6R19828004113` | Android 10 / EMUI | ⚪ 未连接 | 1.2.0 之前的测试机 |
 
 ---
 
@@ -103,6 +104,32 @@ ViewPager2 原本在首帧前就把 4 个 Tab 页全部构建+布局（Files/Set
 
 ---
 
+## 1.2.0 系列：已发布 🎉
+
+### 1.2.0 — 安静起播 + Listed/Unlisted 拆分
+- 播放器页面改为「播放队列」（自下而上读），原来占满页面的封面移走。
+- Files / Playlist 两个 Tab 合并为一个「列表」Tab；新增批量选择、批量改名、批量删除。
+- 「最常播放 / 最近播放」只统计真正播放过的歌曲，并显示播放次数。
+- 时长阈值改为 10s / 30s / 60s / 120s 四档，由扫描器执行。
+- 播放队列行可拖拽排序，顺序持久化。
+
+### 1.2.0rev1 — 起播爆音（含冷启动）
+- **根因**：增益规则没有收拢。`setLevel()` 只要调用方要全增益就给全增益，而 `applySettings()` 在 `onCreate()` 里就要全增益——服务刚建好、还没开始播放时，增益已经是满的，解码器交出来的第一批样本直接全速送到喇叭。
+- **修复**：规则收进 `setLevel()` 一处——只要 `player.isPlaying` 为 false，增益就压到 0；播放器创建时 `volume = 0f`。
+- **实测**（`dumpsys media.audio_flinger`）：1.2.0 的音轨建在 0 dB，rev1 建在 -inf，然后 `-inf → -40 → -36 → -32 → -30 dB` 渐入约 400ms。
+
+### 1.2.0rev2 — 均衡器才是爆音的真正来源
+- **根因**：App 在音频 session 上创建平台 `Equalizer`。Android 全局共享同一份均衡器状态，于是引擎继承了系统自己的曲线——测试机上实测 `[3.0, 0.0, 0.0, 0.0, 3.0]` dB（+3 dB 低频 +3 dB 高频）；插入效果链还会让音频走厂商 DSP，重启后第一首歌以「涨潮」的方式进来。
+- **修复**：effects 子系统整体删除（引擎、界面、两个适配器、预设存储、两个设置项，共 1471 行），播放路径恢复为裸音频。
+- **实测**：播放时 `dumpsys media.audio_policy` 里没有 `EqualizerBundle`，logcat 无 FATAL EXCEPTION，用户确认爆音消失。
+- **顺带**：旧的两个设置键（`effects_enabled`、`active_preset`）在保存时清掉。
+
+### 文档与截图
+- README 覆盖全部改动；六张截图在 Redmi 上按 1.2.0rev2 发布版重拍（深色主题、裁掉系统状态栏、歌名与封面打码）。
+- `main` 与 `v2` 已合并到同一提交。
+
+---
+
 ## 待手动验证（在 Redmi Turbo 4 Pro 上）🔴
 
 - [x] **冷启动恢复**：杀掉进程重启后立即显示上次歌曲，无"Nothing playing"闪屏（Redmi Turbo 4 Pro）
@@ -111,12 +138,12 @@ ViewPager2 原本在首帧前就把 4 个 Tab 页全部构建+布局（Files/Set
 - [ ] **开关切换**：所有设置开关正常工作
 - [ ] **切歌自动播放**：切歌始终自动播放
 - [ ] **封面加载**：扫描后封面正常显示
-- [ ] **音效/均衡器**：EQ、低音增强、混响
+- [x] **音效/均衡器**：已随 1.2.0rev2 整体移除，播放路径不再插入效果链（`dumpsys media.audio_policy` 中无 `EqualizerBundle`）
 - [ ] **蓝牙耳机**：连接/断开自动暂停/恢复
 - [ ] **通知栏控制**：播放暂停/下一首/上一首
-- [ ] **全新安装**：DB v4 的 lane_order 对已有用户表现正确
-- [ ] **Playlist 拖拽**：lane 拖拽排序符合预期
-- [ ] **Playlist 下拉菜单**：折叠列表+切换正常工作
+- [x] **全新安装**：DB 已升到 v6（4→5 加播放次数，5→6 加最后播放时间），显式 migration 保证播放列表与隐藏标记不丢
+- [x] **Playlist 拖拽**：1.2.0 起播放队列（队列即播放器页）拖拽排序，顺序可持久化
+- [x] **Playlist 下拉菜单**：1.2.0 起合并为一个「列表」Tab：All music / Most played / Recent + 用户自建列表
 
 ---
 
@@ -125,45 +152,61 @@ ViewPager2 原本在首帧前就把 4 个 Tab 页全部构建+布局（Files/Set
 ```
 app/src/main/java/com/audiocat/
 ├── AudioCatApp.kt              # 应用入口，DI 容器
-├── MainActivity.kt             # 主 Activity，底部导航
+├── MainActivity.kt             # 主 Activity，3 个 Tab 的 pager 与底部导航
+├── StoragePermissions.kt       # 媒体权限申请
 ├── data/
-│   ├── SettingsStore.kt        # SharedPreferences 封装
-│   ├── db/                     # Room 数据库 (v4)
-│   │   ├── Track.kt            # 音轨实体
-│   │   ├── Playlist.kt         # 含新增 lane_order 列
-│   │   ├── PlaylistDao.kt      # 含新增 setLaneOrder()
-│   │   └── AudioCatDatabase.kt # version = 4
+│   ├── SettingsStore.kt        # SharedPreferences 封装（含旧音效键清理）
+│   └── db/                     # Room 数据库 (v6，显式 migration 4→5→6)
+│       ├── Track.kt            # 音轨实体
+│       ├── Entities.kt         # Playlist / PlaylistTrack / ScanFolder
+│       ├── TrackDao.kt
+│       ├── PlaylistDao.kt
+│       └── AudioCatDatabase.kt # version = 6
 ├── playback/
-│   ├── PlaybackService.kt      # 核心：shuffle/move/remove 零中断修复
-│   ├── PlaybackQueue.kt        # QueueEngine, setShuffle/setRepeat/next/previous
-│   ├── PlayerConnection.kt     # UI↔Service 桥接（shuffle 状态修复）
-│   └── PlaybackStateStore.kt   # 持久化播放状态
+│   ├── PlaybackService.kt      # MediaSessionService：setLevel 静音不变量 + 渐入
+│   ├── PlaybackQueue.kt        # QueueEngine：shuffle/repeat/next/previous
+│   ├── PlayerConnection.kt     # UI↔Service 桥接
+│   ├── PlaybackStateStore.kt   # 播放快照持久化
+│   └── PlaybackErrors.kt
 ├── scanner/
-│   ├── LibraryScanner.kt       # 修复 enrichBacklog 双重节流 + volumeOf
+│   ├── LibraryScanner.kt       # 扫描 + 富化队列
 │   ├── ScanCoordinator.kt      # 调度扫描任务
+│   ├── MediaStoreReader.kt     # MediaStore 查询
+│   ├── MediaAccess.kt
+│   ├── SongLength.kt
 │   ├── ArtworkStore.kt         # 封面缓存
 │   ├── CoverFinder.kt          # 同级图片查找
 │   └── TrackMetadataReader.kt  # 元数据/内嵌封面提取
-├── ui/
-│   ├── settings/SettingsFragment.kt  # 设置页（含 addRow 修复）
-│   ├── playing/
-│   │   ├── PlaylistFragment.kt       # 泳道拖拽 + 下拉菜单
-│   │   ├── PlaylistLaneAdapter.kt    # 拖拽支持
-│   │   └── ...
-│   └── files/                  # FilesFragment（文件浏览）
-└── effects/                    # EQ/Effects
-    └── EffectsEngine.kt
+├── files/
+│   ├── FileOperations.kt       # 重命名/删除 + 媒体库同步
+│   ├── RenamePlanner.kt        # 纯函数：改名计划
+│   └── FileManagerLauncher.kt
+└── ui/
+    ├── common/                 # ArtworkLoader / Formatters / ThemeController / Motion / RowDiff / SpeedPicker
+    ├── playing/                # 播放器页、队列适配器、封面 sheet、速度选择
+    ├── songs/                  # 列表页、单列表详情、筛选 chips、选择栏、批量操作
+    ├── files/                  # 库行、批量改名对话框
+    └── settings/               # 设置页与文件夹适配器
 
-res/drawable/
-├── ic_drag_handle.xml          # 新增：6-dot 拖拽手柄
-├── ic_drag.xml                 # 保留：向后兼容 queue adapter
-└── ...
-
-res/layout/
-├── item_playlist_lane.xml      # 新增 laneDragHandle
-├── fragment_playlist.xml       # 新增 btnPlaylistPicker
-└── ...
+app/src/main/res/layout/
+├── activity_main.xml
+├── fragment_now_playing.xml    # 播放器页（队列）
+├── fragment_songs.xml          # 列表页
+├── fragment_song_detail.xml    # 某个列表里的歌
+├── fragment_settings.xml
+├── sheet_cover.xml
+├── sheet_playlists.xml
+├── item_queue.xml
+├── item_track.xml
+├── item_song_tile.xml
+├── item_playlist.xml
+├── item_folder.xml
+├── item_settings_row.xml
+├── dialog_batch_rename.xml
+└── dialog_text_input.xml
 ```
+
+> `effects/` 目录已随 1.2.0rev2 整体删除。
 
 ## 常用命令
 
@@ -171,17 +214,24 @@ res/layout/
 # 构建 debug APK
 ./gradlew assembleDebug
 
-# 安装到已连接设备
-adb -s C7Y6R19828004113 install -r app/build/outputs/apk/debug/app-debug.apk
+# 安装到已连接设备（Redmi Turbo 4 Pro）
+adb -s a24aa572 install -r app/build/outputs/apk/release/app-release.apk
 
 # 查看 logcat
-adb -s C7Y6R19828004113 logcat -d | grep -iE "audiocat|FATAL|AndroidRuntime"
+adb -s a24aa572 logcat -d | grep -iE "audiocat|FATAL|AndroidRuntime"
 
-# 启动 app
-adb -s C7Y6R19828004113 shell am start -n com.audiocat.debug/com.audiocat.MainActivity
+# 启动 app（release 包名 com.audiocat；debug 是 com.audiocat.debug）
+adb -s a24aa572 shell am start -n com.audiocat/com.audiocat.MainActivity
+
+# 音频路径体检：还有没有平台效果链
+adb -s a24aa572 shell dumpsys media.audio_policy | grep -A1 EqualizerBundle
+
+# 音轨创建/销毁与增益（验证起播渐入）
+adb -s a24aa572 shell dumpsys media.audio_flinger | grep -E "AT::add|AT::remove"
 ```
 
 ## 版本管理约定
 
 - 主分支：`main`，与 `origin/main` 同步
+- 发布分支：`v2`，1.2 系列（1.2.0 / 1.2.0rev1 / 1.2.0rev2）都在这条线上，`main` 已与之合并
 - 版本号标记：commit message 格式为 `Audio Cat X.Y.Z — <简短描述>`
