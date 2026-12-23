@@ -627,10 +627,17 @@ class PlaybackService : MediaSessionService() {
      * route, and a video that starts with a bang is loud enough to wake the
      * room. While the stream is muted the player stays at zero, and it comes
      * back as soon as the user unmutes the phone.
+     *
+     * The gain is also held at zero while nothing is playing. The decoder
+     * starts handing over samples before the app is told that playback
+     * began, so a gain that is already up when a track starts lets the first
+     * samples through at full strength. This is the rule that makes a cold
+     * start - the app killed and opened again - as quiet as a warm one.
      */
     private fun setLevel(level: Float) {
         fadeLevel = level
-        player?.volume = if (mediaMuted()) 0f else level
+        val audible = if (player?.isPlaying == true) level else 0f
+        player?.volume = if (mediaMuted()) 0f else audible
     }
 
     /** True while the platform says the media stream is muted. */
@@ -648,7 +655,7 @@ class PlaybackService : MediaSessionService() {
             // The sound comes back gently rather than at full gain.
             fadeIn(START_FADE_MS)
         } else {
-            player?.volume = fadeLevel
+            setLevel(fadeLevel)
         }
     }
 

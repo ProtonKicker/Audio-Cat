@@ -25,7 +25,7 @@ Audio Cat is a fully offline Android audio player whose purpose is to play the *
 </div>
 
 *Screenshots taken on a Redmi Turbo 4 Pro (Android 17 / HyperOS), dark theme, release build
-version 1.2.0, with a real 293-track library.*
+version 1.2.0rev1, with a real 293-track library.*
 
 *Privacy: the system status bar is cropped, and the track titles and the cover artwork that
 came from the test phone's own media are mosaicked. Nothing personal is shown.*
@@ -33,20 +33,24 @@ came from the test phone's own media are mosaicked. Nothing personal is shown.*
 ## Installing
 
 Grab the signed release APK from the
-[GitHub release](https://github.com/ProtonKicker/Audio-Cat/releases/tag/v1.2.0) and
+[GitHub release](https://github.com/ProtonKicker/Audio-Cat/releases/tag/v1.2.0rev1) and
 install it:
 
 ```bash
-adb install -r AudioCat_v1.2.0.apk
+adb install -r AudioCat_v1.2.0rev1.apk
 ```
+
+The earlier [v1.2.0](https://github.com/ProtonKicker/Audio-Cat/releases/tag/v1.2.0) stays
+available; **1.2.0rev1 is the one to install**, because it fixes a start-of-track
+burst that survived a restart of the app.
 
 Or copy the APK to the phone and open it (allow "install unknown apps" for your file manager
 if prompted).
 
 The 1.2.0 asset was refreshed in place with the quiet-start fix and the split
-Listed/Unlisted filter. The tag, the release URL and the file name did not
-change, so the link above and every existing copy of the instructions keep
-working - installing it over an earlier 1.2.0 is an in-place upgrade.
+Listed/Unlisted filter, and 1.2.0rev1 adds the cold-start fix on top of it. Both
+are in-place upgrades over an earlier build: the version code goes up and the
+signature is the same.
 
 The app asks for media access the first time you launch it — it needs
 `READ_MEDIA_AUDIO` / `READ_MEDIA_VIDEO` to index your library. It declares **no
@@ -66,7 +70,7 @@ The app is a single-activity shell ([MainActivity.kt](app/src/main/java/com/audi
 - **Motion that means something.** Nothing moves unless the user moved it: lists are diffed instead of redrawn, rows are repainted instead of cross-faded, the settings page is not torn down when a value changes, and a list fades in and out rather than sliding.
 - **A selection you can see.** A long press starts the selection, the rows carry the tick and the bar counts them; unlisting or relisting a batch ends the selection with the rows that leave the list.
 - **The hidden songs are reachable.** "All music" holds every track. "Listed" and "Unlisted" are **one control split in two**, so it is plain at a glance that exactly one of them is on: "Listed" is the default view, "Unlisted" shows the songs the user hid, and there is no third "All" to get in the way - "Listed" already is the whole visible library.
-- **Nothing opens at full volume.** Every track ramps up from silence, the gain sits at zero while the phone is muted, and it comes back gently when the user unmutes. A file that starts on a bang - a video's first frame, most of all - no longer hits the speaker at full blast.
+- **Nothing opens at full volume.** Every track ramps up from silence, the gain sits at zero while the phone is muted, and it comes back gently when the user unmutes. A file that starts on a bang - a video's first frame, most of all - no longer hits the speaker at full blast. The gain is also zero whenever nothing is playing, so the samples the decoder hands over before the app is told that playback began stay silent - after the app is killed and opened again, too.
 
 ### Playing
 
@@ -110,7 +114,7 @@ Live control surface in [EffectsFragment.kt](app/src/main/java/com/audiocat/ui/e
 [SettingsFragment.kt](app/src/main/java/com/audiocat/ui/settings/SettingsFragment.kt) renders from the single `AppSettings` snapshot.
 
 - **Scanning**: auto-scan toggle, "Scan now", "Full rescan", last-scan time, add folder, and a per-folder list with an include/exclude toggle and remove. Excluded folders take precedence over included ones; an empty include list means every volume.
-- **Library**: track art quality (Small/Medium/Large → 256/512/1024 px), behaviour for newly found files, default sort order, and the length threshold (10 s / 30 s / 60 s / 120 s) that decides which files count as songs.
+- **Library**: track art quality (Small/Medium/Large → 256/512/1024 px), behaviour for newly found files, default sort order, and the length threshold (10 s / 30 s / 60 s / 120 s) that decides which files count as songs. The threshold is applied by the scanner, so a scan drops the tracks that are shorter than it, and a dropped track takes its hidden (unlisted) state with it: the files stay on the phone, but they leave the library, so the threshold and the library have to agree - a library that holds half-minute clips needs the threshold at 10 s.
 - **Playback**: shuffle by default, repeat mode, crossfade (off / 2 s / 4 s / 8 s / 12 s), resume on headphone connect, pause on headphone disconnect.
 - **Appearance**: theme follow-system / light / dark, applied through `AppCompatDelegate`. The flip happens after the picker closes and costs exactly one activity recreation.
 - **Advanced**: app version, clear artwork cache, reset all settings.
@@ -208,6 +212,8 @@ The test sources live in [app/src/test](app/src/test):
 - **The 1.2.0 batch selection fixed and re-checked on the shipped APK (Redmi Turbo 4 Pro, Android 17 / HyperOS):** the selection bar now shows how many rows are picked and the rows themselves carry the tick, a batch unlist drops the visible count from 266 to 263 and clears the bar, and a relist puts them back. The chip row in "All music" now covers the whole library: "Listed" (263) is the default view, "Unlisted" (30) finally lists the tracks the user hid, and the two add up to the 293 files on the phone. The list ends the selection with the rows that leave it, so the bar never counts rows that are no longer there. The remaining overlay on a long press is the phone's own text bubble (HyperOS shows one over any text), not the app's.
 - **The split Listed/Unlisted filter checked on the shipped APK (Redmi Turbo 4 Pro, Android 17 / HyperOS):** the row of chips became two split controls - "Listed | Unlisted" as one button with a divider down the middle, exactly one side selectable, and "Audio | Video" as an optional pair beside it. The "All" chip is gone: "Listed" (213 tracks on the test phone) is already the whole visible library, and "Unlisted" (80) holds the tracks the user hid. The screenshot above is that row on the shipped build.
 - **The start-of-track burst fixed and measured on the shipped APK (Redmi Turbo 4 Pro, Android 17 / HyperOS):** 1.2.0 gave the decoder full gain the instant a track became ready - `crossfadeMs` defaults to 0, so the fade-in was skipped and `player.volume` was set to 1f - and the pause path put the gain back to full for the next resume, which a resume never re-faded because it produces no new `STATE_READY`. The play button goes through the `MediaController`, so the service's own play path was bypassed entirely on a resume. Measured through `dumpsys media.audio_flinger`: the published 1.2.0 jumps from silent straight to the full `-54 dB` track gain the moment a track starts, while the fixed build ramps `-inf → -65 → -57 → -54 dB` over ~400 ms. With the media stream muted the fixed build holds the gain at `-inf` and the port muted, and the sound returns gently (`-inf → -74 → -56 → -54 dB`) once the user unmutes. The player is also created with a gain of zero now, so the samples that leave the decoder before the app is told playback began are silent.
+- **1.2.0rev1: the burst fixed after a restart too (Redmi Turbo 4 Pro, Android 17 / HyperOS):** the cold start was the case the first fix missed. `applySettings()` runs in `onCreate()` and asks for the full gain, and `setLevel()` obeyed - so a service that had just been created (the app killed and opened again) left the player at full volume while nothing was playing. The decoder hands its first samples over before the app is told that playback began, and those samples went to the speaker at full strength. The rule now lives in one place: `setLevel()` holds the gain at zero while nothing is playing, whatever the caller asks for. The proof is in the audio track itself: through `dumpsys media.audio_flinger`, the 1.2.0 build creates its audio track at the full `0 dB` track volume - one sample, about 60 ms, before the app drops it to silence - while 1.2.0rev1 creates the track at `-inf` and keeps it there until the ramp. The app's own timeline says the same thing: 1.2.0 logs `setLevel asked=1.0 playing=false → vol=1.0` in `onCreate()`, 1.2.0rev1 logs the very same call and keeps `vol=0.0`. The gain is therefore zero from the moment the service is created, so the samples the decoder hands over before the app is told that playback began stay silent in every path: a cold start, a warm start, a resume and a seek.
+- **The burst was never video-specific (Redmi Turbo 4 Pro):** the user's own guess was that only video files trigger it. The mechanism turned out to be the gain, not the format: the same full-gain window existed for every file, and a video's opening is simply louder, so the same defect is much easier to hear there. The clip used for the test peaks at `-5.6 dBFS` in its first second (already `-12.6 dBFS` in its first 200 ms), against `-5.7 dBFS` for the first 300 ms of an mp3 - the same kind of opening. With the fix, a cold start of that video ramps the track gain `-inf → -40 → -36 → -32 → -30 dB` over ~400 ms, and an mp3 ramps `-inf → -37 → -31 → -28 → -25 → -23 dB`; the absolute numbers differ only because the phone's own volume was at a different level during the two runs, the ramp is the same either way.
 - **Still unverified on-device:** the Android 11+ scoped-storage rename consent dialog (both test phones run Android 10 or older, where that prompt does not exist), Bluetooth headset buttons, and effect behaviour on other vendors' decoder stacks.
 - [robolectric.properties](app/src/test/resources/robolectric.properties) pins `sdk=35` because Robolectric does not yet support API 36.
 
