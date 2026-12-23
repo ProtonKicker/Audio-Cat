@@ -1,45 +1,58 @@
 package com.audiocat.ui.songs
 
-import android.view.View
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
+import com.audiocat.R
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 
 /**
- * The chip row that narrows the song list.
+ * The filters that narrow the song list.
  *
- * The chips are the single source of truth for the filter: the group keeps
- * them consistent (one chip of a pair at a time) and reports the active set.
+ * "Listed" and "Unlisted" are one control split in two: exactly one of them
+ * is on, because the user either looks at the songs that are visible or at
+ * the ones they hid. The split line in the middle says so before the user
+ * finds out by tapping.
+ *
+ * "Audio" and "Video" narrow the list further. They are a pair as well, but
+ * an open one: neither has to be on, and a list with both off holds every
+ * kind of file.
  */
-class FilterChips(private val group: ChipGroup) {
+class FilterChips(
+    private val library: MaterialButtonToggleGroup,
+    private val kinds: MaterialButtonToggleGroup,
+) {
 
+    /** True while the controls are being set up, so they stay quiet. */
     private var suppressEvents = false
-    private var all: Chip? = null
-    private var listed: Chip? = null
-    private var unlisted: Chip? = null
-    private var audio: Chip? = null
-    private var video: Chip? = null
 
     /**
-     * Builds the chips and starts on [initial].
+     * True when the filters apply at all.
      *
-     * The starting filter is set with the events off, so the list is never
-     * drawn with the wrong filter on the way there. [onChanged] fires once
-     * when the chips are ready, and again whenever the filter changes.
+     * A playlist is exactly what the user put together, so it is shown as it
+     * is and the filters do not touch it.
+     */
+    private var applies = true
+
+    /**
+     * Builds the controls and starts on [initial].
+     *
+     * [initial] is [SongFilter.ALL] when the list is not filtered at all, and
+     * then the controls keep out of the way. Otherwise the list starts on
+     * [SongFilter.LISTED] or [SongFilter.UNLISTED].
      */
     fun build(initial: SongFilter, onChanged: () -> Unit) {
-        all = add(SongFilter.ALL, onChanged)
-        listed = add(SongFilter.LISTED, onChanged)
-        unlisted = add(SongFilter.UNLISTED, onChanged)
-        audio = add(SongFilter.AUDIO, onChanged)
-        video = add(SongFilter.VIDEO, onChanged)
+        applies = initial != SongFilter.ALL
+        label(library, R.id.btnListed, SongFilter.LISTED)
+        label(library, R.id.btnUnlisted, SongFilter.UNLISTED)
+        label(kinds, R.id.btnAudio, SongFilter.AUDIO)
+        label(kinds, R.id.btnVideo, SongFilter.VIDEO)
+        library.addOnButtonCheckedListener { _, _, _ -> changed(onChanged) }
+        kinds.addOnButtonCheckedListener { _, _, _ -> changed(onChanged) }
         suppressEvents = true
         try {
             when (initial) {
-                SongFilter.ALL -> all?.isChecked = true
-                SongFilter.LISTED -> listed?.isChecked = true
-                SongFilter.UNLISTED -> unlisted?.isChecked = true
-                SongFilter.AUDIO -> audio?.isChecked = true
-                SongFilter.VIDEO -> video?.isChecked = true
+                SongFilter.LISTED -> library.check(R.id.btnListed)
+                SongFilter.UNLISTED -> library.check(R.id.btnUnlisted)
+                else -> Unit
             }
         } finally {
             suppressEvents = false
@@ -49,58 +62,25 @@ class FilterChips(private val group: ChipGroup) {
 
     /** The filters that are currently on. */
     fun active(): Set<SongFilter> = buildSet {
-        if (listed?.isChecked == true) add(SongFilter.LISTED)
-        if (unlisted?.isChecked == true) add(SongFilter.UNLISTED)
-        if (audio?.isChecked == true) add(SongFilter.AUDIO)
-        if (video?.isChecked == true) add(SongFilter.VIDEO)
+        if (!applies) return@buildSet
+        when (library.checkedButtonId) {
+            R.id.btnListed -> add(SongFilter.LISTED)
+            R.id.btnUnlisted -> add(SongFilter.UNLISTED)
+        }
+        when (kinds.checkedButtonId) {
+            R.id.btnAudio -> add(SongFilter.AUDIO)
+            R.id.btnVideo -> add(SongFilter.VIDEO)
+        }
     }
 
-    private fun add(kind: SongFilter, onChanged: () -> Unit): Chip =
-        Chip(group.context).apply {
-            id = View.generateViewId()
-            text = kind.label
-            isCheckable = true
-            setOnCheckedChangeListener { _, checked -> onChipChanged(kind, checked, onChanged) }
-            group.addView(this)
-        }
+    /** Names a button after the filter it stands for. */
+    private fun label(group: MaterialButtonToggleGroup, id: Int, kind: SongFilter) {
+        group.findViewById<MaterialButton>(id).text = kind.label
+    }
 
-    /** Keeps the valid combinations: one chip per pair, All when nothing is on. */
-    private fun onChipChanged(kind: SongFilter, checked: Boolean, onChanged: () -> Unit) {
+    /** Reports a change, unless the controls are still being built. */
+    private fun changed(onChanged: () -> Unit) {
         if (suppressEvents) return
-        suppressEvents = true
-        try {
-            applyExclusive(kind, checked)
-            if (all?.isChecked != true && active().isEmpty()) {
-                all?.isChecked = true
-            }
-        } finally {
-            suppressEvents = false
-        }
         onChanged()
-    }
-
-    /** The chip that was turned on rules out the other one of its pair. */
-    private fun applyExclusive(kind: SongFilter, checked: Boolean) {
-        if (kind == SongFilter.ALL) {
-            if (checked) clearSpecifics()
-            return
-        }
-        all?.isChecked = false
-        if (!checked) return
-        when (kind) {
-            SongFilter.LISTED -> unlisted?.isChecked = false
-            SongFilter.UNLISTED -> listed?.isChecked = false
-            SongFilter.AUDIO -> video?.isChecked = false
-            SongFilter.VIDEO -> audio?.isChecked = false
-            SongFilter.ALL -> Unit
-        }
-    }
-
-    /** Turns every specific chip off. */
-    private fun clearSpecifics() {
-        listed?.isChecked = false
-        unlisted?.isChecked = false
-        audio?.isChecked = false
-        video?.isChecked = false
     }
 }

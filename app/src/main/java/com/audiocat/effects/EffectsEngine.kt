@@ -107,8 +107,12 @@ class EffectsEngine {
     fun attach(audioSessionId: Int) {
         if (audioSessionId == sessionId && primary != null) return
         release()
+        // Zero is the global output mix and a negative id is an error. Neither
+        // is this player's own session: an effect bound to the global mix
+        // shapes every app's audio on the device, and the player's session id
+        // is only known once it has actually played something.
+        if (audioSessionId == AudioEffect.ERROR_BAD_VALUE || audioSessionId == 0) return
         sessionId = audioSessionId
-        if (audioSessionId == AudioEffect.ERROR_BAD_VALUE) return
 
         primary = createEqualizer(audioSessionId)
         val equalizer = primary ?: run {

@@ -36,8 +36,11 @@ import com.audiocat.data.db.Track
 import com.audiocat.effects.EffectsEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -97,6 +100,21 @@ class PlaybackService : MediaSessionService() {
 
     /** True while the player is ramping volume down for a crossfade. */
     private var fadingOut = false
+
+    /**
+     * The gain the app hands to the decoder.
+     *
+     * It is zero whenever nothing is playing and climbs to one while a track
+     * runs. The platform's own mute sits on top of it, so a muted phone stays
+     * quiet and the level comes back when the user unmutes.
+     */
+    private var fadeLevel = 0f
+
+    /** The running fade, if any; a new one replaces the old. */
+    private var fadeJob: Job? = null
+
+    /** True while the media stream was last seen muted. */
+    private var mutedStream = false
 
     /**
      * The track whose play was counted last.
@@ -168,6 +186,7 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         registerDeviceReceiver()
+        watchMediaStream()
         restoreQueue()
     }
 
@@ -255,6 +274,9 @@ class PlaybackService : MediaSessionService() {
             .setSeekForwardIncrementMs(10_000)
             .build()
 
+        // The player starts silent: the gain only climbs once something is
+        // actually playing, so no track can open at full volume.
+        exoPlayer.volume = 0f
         exoPlayer.addListener(PlayerListener())
         // Effects live on the raw audio session id.
         effects.attach(exoPlayer.audioSessionId)
@@ -454,8 +476,8 @@ class PlaybackService : MediaSessionService() {
         setSpeedAndPitch(settings.playbackSpeed, settings.playbackPitch)
         effects.setEnabled(settings.effectsEnabled)
         if (settings.crossfadeMs <= 0) {
-            // Clear any half-finished fade so volume is never stuck low.
-            player?.volume = 1f
+            // Clear any half-finished fade so the gain is never stuck low.
+            setLevel(1f)
             fadingOut = false
         }
     }
@@ -562,33 +584,92 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    /** How long the gain takes to reach full when a track starts. */
+    private fun startFadeWindow(): Long {
+        val duration = settings.current.crossfadeMs
+        return if (duration > 0) duration.toLong() / 2 else START_FADE_MS
+    }
+
     /**
-     * Fades volume in when a track starts.
+     * Ramps the gain up from silence whenever playback starts.
      *
      * ExoPlayer cannot cross-fade two decoders, so a true crossfade is not
      * possible without dropping to a custom audio sink. When the user enables
      * crossfade the app instead uses the configured duration as an in/out fade,
      * which is the behaviour that is actually deliverable on the platform.
      *
-     * Messages are scheduled relative to the *end* of the buffered window rather
-     * than the current position, so the fade always has room to complete.
+     * Every start ramps, crossfade or not, and the ramp is the point: the
+     * decoder starts producing samples before the app is told that playback
+     * began, so a track that opens on a bang used to hit the speaker at full
+     * gain. A video is the worst case there is, because its first frame is
+     * often the loudest thing in the file.
+     *
+     * The gain is zero the whole time nothing is playing, so the samples that
+     * slip out before the ramp starts are silent.
      */
-    private fun applyCrossfadeIn() {
-        val player = player ?: return
-        val duration = settings.current.crossfadeMs
-        if (duration <= 0) {
-            player.volume = 1f
-            return
+    private fun fadeIn(durationMs: Long) {
+        fadeJob?.cancel()
+        setLevel(0f)
+        val stepMs = (durationMs / FADE_STEPS).coerceAtLeast(1L)
+        fadeJob = scope.launch {
+            for (step in 1..FADE_STEPS) {
+                delay(stepMs)
+                setLevel(step.toFloat() / FADE_STEPS)
+            }
         }
-        player.volume = 0f
-        val stepMs = (duration.toLong() / 2 / FADE_STEPS).coerceAtLeast(1L)
-        val base = player.currentPosition
-        for (step in 1..FADE_STEPS) {
-            player.createMessage { _, _ ->
-                player.volume = step.toFloat() / FADE_STEPS
-            }.setLooper(android.os.Looper.getMainLooper())
-                .setPosition(base + stepMs * step)
-                .send()
+    }
+
+    /**
+     * Sets the gain, unless the phone says the media stream is muted.
+     *
+     * A muted phone has to stay quiet. The platform mutes the stream itself,
+     * but the first moments of a track can still slip through the audio
+     * route, and a video that starts with a bang is loud enough to wake the
+     * room. While the stream is muted the player stays at zero, and it comes
+     * back as soon as the user unmutes the phone.
+     */
+    private fun setLevel(level: Float) {
+        fadeLevel = level
+        player?.volume = if (mediaMuted()) 0f else level
+    }
+
+    /** True while the platform says the media stream is muted. */
+    private fun mediaMuted(): Boolean {
+        val audio = getSystemService(AudioManager::class.java) ?: return false
+        return audio.isStreamMute(AudioManager.STREAM_MUSIC) ||
+            audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
+    }
+
+    /** Reacts to the user muting or unmuting the phone. */
+    private fun applyStreamVolume() {
+        if (mediaMuted()) {
+            setLevel(0f)
+        } else if (player?.isPlaying == true) {
+            // The sound comes back gently rather than at full gain.
+            fadeIn(START_FADE_MS)
+        } else {
+            player?.volume = fadeLevel
+        }
+    }
+
+    /**
+     * Watches the media stream, so a muted phone stays quiet and an unmuted
+     * one gets its sound back.
+     *
+     * The platform has no public broadcast for a volume change, so the state
+     * is read twice a second; a track that starts while the phone is muted
+     * checks it directly and is quiet from the first sample.
+     */
+    private fun watchMediaStream() {
+        scope.launch {
+            while (isActive) {
+                val muted = mediaMuted()
+                if (muted != mutedStream) {
+                    mutedStream = muted
+                    applyStreamVolume()
+                }
+                delay(STREAM_POLL_MS)
+            }
         }
     }
 
@@ -603,7 +684,7 @@ class PlaybackService : MediaSessionService() {
         for (step in 1..FADE_STEPS) {
             val target = 1f - step.toFloat() / FADE_STEPS
             player.createMessage { _, _ ->
-                player.volume = target
+                setLevel(target)
             }.setLooper(android.os.Looper.getMainLooper())
                 .setPosition(base + stepMs * step)
                 .send()
@@ -621,9 +702,8 @@ class PlaybackService : MediaSessionService() {
         applyCrossfadeOut()
         player.createMessage { _, _ ->
             player.pause()
-            // Restore full volume so a later resume is not silent; the fade-in
-            // scheduled on STATE_READY takes over from here.
-            player.volume = 1f
+            // The gain stays where the fade left it; the next start ramps up
+            // again, so a resume is never a jump to full volume.
             fadingOut = false
         }
             .setLooper(android.os.Looper.getMainLooper())
@@ -737,9 +817,6 @@ class PlaybackService : MediaSessionService() {
                 handleTrackEnded()
             }
             if (playbackState == Player.STATE_READY) {
-                // Start the fade only once audio is actually flowing, otherwise
-                // the ramp would run before the first sample.
-                if (!fadingOut) applyCrossfadeIn()
                 persistState()
             }
         }
@@ -747,13 +824,27 @@ class PlaybackService : MediaSessionService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) {
                 fadingOut = false
+                // Every start ramps up from silence, so a track that opens on a
+                // bang cannot reach the speaker at full gain.
+                fadeIn(startFadeWindow())
                 notePlay(player?.currentMediaItem?.mediaId)
             } else {
+                // Nothing is playing, so nothing may be audible: the gain goes
+                // back to zero and the next start ramps up again.
+                fadeJob?.cancel()
+                setLevel(0f)
                 persistState()
             }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // The next item is about to play: hold the gain at zero so its
+            // first samples cannot escape before the ramp has started.
+            fadeJob?.cancel()
+            setLevel(0f)
+            // A gapless move keeps the player running, so no "started playing"
+            // event is coming: the ramp is armed here instead.
+            if (player?.isPlaying == true) fadeIn(startFadeWindow())
             // The track changed, so it counts as a play. The guard inside
             // notePlay() keeps a transition and the play event that follows it
             // from counting the same track twice.
@@ -781,6 +872,11 @@ class PlaybackService : MediaSessionService() {
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                // A seek can land on the loudest part of a file, so the gain
+                // ramps up again instead of jumping straight to full.
+                fadeIn(START_FADE_MS)
+            }
             if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
                 // The player moved on its own (repeat-all or a seek), so the
                 // cursor must follow or the queue sheet would lie.
@@ -878,6 +974,17 @@ class PlaybackService : MediaSessionService() {
         private const val RESTART_THRESHOLD_MS = 3_000L
 
         private const val FADE_STEPS = 10
+
+        /**
+         * How long a track takes to reach full gain when crossfade is off.
+         *
+         * Long enough that a recording which opens loud cannot blast out of
+         * the phone, short enough that the song still starts right away.
+         */
+        private const val START_FADE_MS = 400L
+
+        /** How often the media stream is read, to catch a mute or an unmute. */
+        private const val STREAM_POLL_MS = 500L
 
         /**
          * Set while the service is alive. The app runs the service in its own

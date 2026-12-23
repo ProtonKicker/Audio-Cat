@@ -98,7 +98,7 @@ class SongDetailFragment : Fragment(R.layout.fragment_song_detail) {
         }
         // Only the whole library is narrowed by chips; a playlist is exactly
         // what the user put together.
-        val chips = FilterChips(binding.filterChips)
+        val chips = FilterChips(binding.filterLibrary, binding.filterKinds)
         filterChips = chips
         binding.filterScroll.isVisible = target is SongTarget.AllMusic
         // The library starts on the songs the user can see. The tracks they
